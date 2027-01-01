@@ -66,6 +66,8 @@ let cloudQueue = Promise.resolve();
 let cloudChannel = null;
 let cloudAuthReady = false;
 let cloudHydrationPromise = null;
+let githubFetchPending = false;
+let githubProgressTimer = null;
 const requiredForNewTask = ["task-title", "task-description", "task-project", "task-owner", "task-priority", "task-status", "task-progress", "task-due-date", "task-github-url", "task-prd-url"];
 const $ = (selector) => document.querySelector(selector);
 const $$ = (selector) => [...document.querySelectorAll(selector)];
@@ -113,7 +115,7 @@ function renderAuthState(message = "") {
 function openAuthDialog(message = "") {
   renderAuthState(message);
   $("#auth-backdrop")?.classList.add("open");
-  if (!$("#auth-dialog").open) $("#auth-dialog").show();
+  if (!$("#auth-dialog").open) $("#auth-dialog").showModal();
 }
 function closeAuthDialog() {
   $("#auth-backdrop")?.classList.remove("open");
@@ -150,14 +152,13 @@ function waitForGoogleIdentity() {
 }
 async function signInWithGoogle() {
   if (!supabaseClient) return renderAuthState("Supabase belum termuat. Coba muat ulang halaman.");
-  const button = $("#google-login");
-  button.disabled = true;
+  const host = $("#google-button-host");
+  host.replaceChildren();
   try {
     if (!GOOGLE_CLIENT_ID || GOOGLE_CLIENT_ID === "<GOOGLE_CLIENT_ID>") throw new Error("Google Client ID belum diatur di app.js.");
     const googleId = await waitForGoogleIdentity();
     const rawNonce = createNonce();
     const hashed = await hashNonce(rawNonce);
-    renderAuthState("Pilih akun Google untuk masuk ke Tuntaz.");
     googleId.initialize({
       client_id: GOOGLE_CLIENT_ID,
       nonce: hashed,
@@ -165,23 +166,16 @@ async function signInWithGoogle() {
       cancel_on_tap_outside: true,
       callback: async ({ credential, error: googleError }) => {
         if (!credential) {
-          button.disabled = false;
           renderAuthState(googleError || "Login Google dibatalkan. Silakan coba lagi.");
           return;
         }
         const { error } = await supabaseClient.auth.signInWithIdToken({ provider: "google", token: credential, nonce: rawNonce });
-        button.disabled = false;
         if (error) renderAuthState(/allowlist|not authorized|member/i.test(error.message) ? "Akun Google ini belum terdaftar sebagai anggota Tuntaz." : `Login Google gagal: ${error.message}`);
       },
     });
-    googleId.prompt((notification) => {
-      if (notification.isNotDisplayed() || notification.isSkippedMoment()) {
-        button.disabled = false;
-        renderAuthState("Pemilih akun Google tidak tampil. Periksa izin popup/cookie browser lalu coba lagi.");
-      }
-    });
+    googleId.renderButton(host, { type: "standard", theme: "outline", size: "large", text: "signin_with", shape: "rectangular", width: 260, locale: "id" });
+    renderAuthState("Pilih akun Google di tombol ini.");
   } catch (error) {
-    button.disabled = false;
     renderAuthState(error.message || "Google sign-in belum siap. Periksa konfigurasi Google Client ID dan Supabase.");
   }
 }
@@ -319,6 +313,32 @@ function filteredTasks() {
 function taskProgress(task) {
   if (Number.isFinite(Number(task.progress)) && task.progress !== null && task.progress !== "") return Math.max(0, Math.min(100, Number(task.progress)));
   return task.status === "completed" ? 100 : task.status === "notStarted" ? 0 : task.status === "inProgress" ? 10 : 0;
+}
+function githubIssueApiUrl(value = "") {
+  try {
+    const url = new URL(value);
+    const match = url.hostname === "github.com" && url.pathname.match(/^\/([^/]+)\/([^/]+)\/(?:issues|pull)\/(\d+)/);
+    return match ? `https://api.github.com/repos/${match[1]}/${match[2]}/issues/${match[3]}` : "";
+  } catch { return ""; }
+}
+async function syncGitHubProgress() {
+  if (githubFetchPending || !navigator.onLine) return;
+  const linked = tasks.filter((task) => githubIssueApiUrl(task.githubIssueUrl));
+  if (!linked.length) return;
+  githubFetchPending = true;
+  let changed = false;
+  try {
+    for (const task of linked) {
+      const response = await fetch(githubIssueApiUrl(task.githubIssueUrl), { headers: { Accept: "application/vnd.github+json" } });
+      if (!response.ok) continue;
+      const issue = await response.json();
+      const checks = [...(issue.body || "").matchAll(/^\s*[-*]\s+\[([ xX])\]/gm)];
+      const progress = issue.state === "closed" ? 100 : checks.length ? Math.round(checks.filter((check) => check[1].toLowerCase() === "x").length * 100 / checks.length) : 0;
+      if (task.progress !== progress) { task.progress = progress; changed = true; }
+    }
+    if (changed) saveTasks();
+  } catch (error) { console.warn("GitHub progress sync failed", error); }
+  finally { githubFetchPending = false; }
 }
 function renderAll() {
   renderHeader();
@@ -547,6 +567,7 @@ function openTaskDialog(id = "") {
   $("#task-progress").value = task?.progress ?? "";
   $("#task-due-date").value = task?.dueDate || "";
   $("#task-github-url").value = task?.githubUrl || "";
+  $("#task-github-issue-url").value = task?.githubIssueUrl || "";
   $("#task-prd-url").value = task?.prdUrl || "";
   $("#task-docs-url").value = task?.docsUrl || "";
   $("#task-web-url").value = task?.webUrl || "";
@@ -575,6 +596,7 @@ function saveTaskFromForm(event) {
     progress,
     dueDate: $("#task-due-date").value,
     githubUrl: $("#task-github-url").value.trim(),
+    githubIssueUrl: $("#task-github-issue-url").value.trim(),
     prdUrl: $("#task-prd-url").value.trim(),
     docsUrl: $("#task-docs-url").value.trim(),
     webUrl: $("#task-web-url").value.trim(),
@@ -744,9 +766,8 @@ function wireEvents() {
     if (cloudUser) {
       await supabaseClient.auth.signOut();
       cloudUser = null; cloudAllowed = false; cloudSnapshot = []; renderAuthState("Kamu sudah keluar dari workspace.");
-    } else openAuthDialog();
+    } else { openAuthDialog(); signInWithGoogle(); }
   });
-  $("#google-login").addEventListener("click", signInWithGoogle);
   $("#auth-close").addEventListener("click", closeAuthDialog);
   $("#auth-cancel").addEventListener("click", closeAuthDialog);
   document.addEventListener("keydown", (event) => {
@@ -787,3 +808,5 @@ wireEvents();
 renderAll();
 renderAuthState();
 initializeSupabase();
+syncGitHubProgress();
+githubProgressTimer = setInterval(syncGitHubProgress, 5 * 60 * 1000);

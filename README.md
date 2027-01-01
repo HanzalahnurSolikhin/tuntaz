@@ -25,7 +25,8 @@ Buka `index.html` di browser. Impor dan ekspor Excel memakai SheetJS dari CDN, j
 - Di Authentication → Sign In / Providers → Google, aktifkan Google dan masukkan Client ID serta Client Secret dari Google Cloud. Nonce validation tetap aktif: GIS mengirim SHA-256 nonce dan Supabase memvalidasi raw nonce.
 - Di Authentication → URL Configuration, masukkan `https://tuntaz-one.vercel.app/**` sebagai Redirect URL. Sesuaikan bila domain Vercel berbeda.
 - Anggota masuk memakai akun Google; akun yang tidak ada di `tuntaz_members` tidak dapat membaca atau mengubah task.
-- PIC task dipilih dari Hanz, Gabriel, dan Fajar. Progress belum otomatis membaca GitHub; perlu URL issue/PR per task dan aturan pemetaan status sebelum otomatisasi dibuat.
+- PIC task dipilih dari Hanz, Gabriel, dan Fajar. Progress otomatis memakai URL Issue/PR yang ditambahkan per task.
+- Progress otomatis membaca checklist Markdown pada field GitHub Issue / PR tiap task dan memperbarui data Tuntaz berkala. Issue tertutup berarti 100%; Issue terbuka menghitung item `[x]` dibagi seluruh item `- [ ]` / `- [x]`. GitHub API publik tidak membutuhkan token untuk repo publik, tetapi memiliki rate limit.
 
 ## Hosting Vercel
 

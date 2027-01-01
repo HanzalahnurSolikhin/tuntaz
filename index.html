@@ -106,18 +106,21 @@
       <div class="form-row"><label class="field-label">Prioritas <span class="required-mark create-required">*</span><select id="task-priority" name="priority"><option value="">Pilih prioritas</option><option value="high">Tinggi</option><option value="medium">Sedang</option><option value="low">Rendah</option></select></label><label class="field-label">Status <span class="required-mark create-required">*</span><select id="task-status" name="status"><option value="notStarted">Belum dimulai</option><option value="inProgress">Sedang dikerjakan</option><option value="onHold">Ditunda</option><option value="completed">Selesai</option></select></label></div>
       <div class="form-row"><label class="field-label">Progress <span class="required-mark create-required">*</span><span class="field-hint">0–100%</span><div class="progress-input-wrap"><input id="task-progress" name="progress" type="number" min="0" max="100" step="1" placeholder="—"><span>%</span></div></label><label class="field-label">Due date <span class="required-mark create-required">*</span><input id="task-due-date" name="dueDate" type="date"></label></div>
       <div class="form-row"><label class="field-label">GitHub utama project <span class="required-mark create-required">*</span><input id="task-github-url" name="githubUrl" type="url" placeholder="https://github.com/owner/repo"></label><label class="field-label">Link PRD <span class="required-mark create-required">*</span><input id="task-prd-url" name="prdUrl" type="url" placeholder="https://..."></label></div>
+      <label class="field-label">GitHub Issue / PR <span class="field-hint">opsional · progress dari checklist</span><input id="task-github-issue-url" name="githubIssueUrl" type="url" placeholder="https://github.com/owner/repo/issues/123"></label>
       <div class="form-row"><label class="field-label">Link Web (URL)<input id="task-web-url" name="webUrl" type="url" placeholder="https://project.netlify.app"></label><label class="field-label">Dokumen pendukung<input id="task-docs-url" name="docsUrl" type="url" placeholder="https://..."></label></div>
       <label class="project-links-sync"><input id="apply-project-links" type="checkbox"> Terapkan tautan ini ke semua task di project</label>
       <div class="dialog-actions"><button type="button" class="button button-quiet" id="cancel-task">Batal</button><button type="button" class="button button-danger hidden" id="delete-task">Hapus task</button><button type="submit" class="button button-primary">Simpan task</button></div>
     </form>
   </dialog>
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <div class="auth-backdrop" id="auth-backdrop" aria-hidden="true"></div>
   <dialog class="auth-dialog" id="auth-dialog" aria-labelledby="auth-title">
     <form id="auth-form">
       <div class="dialog-heading"><div><p class="eyebrow">AKSES WORKSPACE</p><h2 id="auth-title">Masuk ke Tuntaz</h2></div><button type="button" class="dialog-close" id="auth-close" aria-label="Tutup">×</button></div>
       <p class="auth-copy">Gunakan akun Google yang sudah dimasukkan ke daftar anggota Tuntaz.</p>
       <div class="auth-message" id="auth-message" role="status" aria-live="polite"></div>
-      <div class="dialog-actions auth-actions"><button type="button" class="button button-quiet" id="auth-cancel">Batal</button><button type="button" class="button google-login" id="google-login"><span class="google-mark" aria-hidden="true">G</span> Masuk dengan Google</button></div>
+      <div class="google-button-wrap"><div id="google-button-host"></div></div>
+      <div class="dialog-actions auth-actions"><button type="button" class="button button-quiet" id="auth-cancel">Batal</button></div>
     </form>
   </dialog>
   <dialog class="confirm-dialog" id="confirm-dialog" aria-labelledby="confirm-title">
