@@ -26,7 +26,7 @@
         <a class="nav-item" href="#priority-board"><span class="nav-icon">▦</span> Priority board</a>
       </nav>
       <div class="side-divider"></div>
-      <div class="side-label">PROYEK</div>
+      <div class="side-project-heading"><div class="side-label">PROYEK</div><button class="sidebar-manage" id="manage-projects" title="Ubah nama project">Kelola</button></div>
       <div class="project-list" id="project-list"></div>
       <div class="sidebar-spacer"></div>
       <div class="side-help">
@@ -121,10 +121,18 @@
   <dialog class="auth-dialog" id="auth-dialog" aria-labelledby="auth-title">
     <form id="auth-form">
       <div class="dialog-heading"><div><p class="eyebrow">AKSES WORKSPACE</p><h2 id="auth-title">Masuk ke Tuntaz</h2></div><button type="button" class="dialog-close" id="auth-close" aria-label="Tutup">×</button></div>
-      <p class="auth-copy">Masukkan email anggota. Tautan masuk sekali pakai akan dikirim ke inbox.</p>
-      <label class="field-label">Email<input id="auth-email" type="email" autocomplete="email" required placeholder="nama@email.com"></label>
+      <p class="auth-copy">Gunakan akun Google yang sudah dimasukkan ke daftar anggota Tuntaz.</p>
       <div class="auth-message" id="auth-message" role="status" aria-live="polite"></div>
-      <div class="dialog-actions"><button type="button" class="button button-quiet" id="auth-cancel">Batal</button><button type="submit" class="button button-primary" id="auth-submit">Kirim tautan masuk</button></div>
+      <div class="dialog-actions"><button type="button" class="button button-quiet" id="auth-cancel">Batal</button><button type="button" class="button button-primary google-login" id="google-login"><span class="google-mark">G</span> Masuk dengan Google</button></div>
+    </form>
+  </dialog>
+  <dialog class="task-dialog project-dialog" id="project-dialog" aria-labelledby="project-dialog-title">
+    <form id="project-form">
+      <div class="dialog-heading"><div><p class="eyebrow">PENGELOLAAN PROJECT</p><h2 id="project-dialog-title">Ubah nama project</h2></div><button type="button" class="dialog-close" id="project-close" aria-label="Tutup">×</button></div>
+      <label class="field-label">Project saat ini<select id="rename-project-source" required></select></label>
+      <label class="field-label">Nama project baru<input id="rename-project-name" required maxlength="90" placeholder="Nama project"></label>
+      <p class="auth-copy">Nama baru diterapkan ke seluruh task dan muncul sama untuk semua anggota.</p>
+      <div class="dialog-actions"><button type="button" class="button button-quiet" id="project-cancel">Batal</button><button type="submit" class="button button-primary">Simpan nama</button></div>
     </form>
   </dialog>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script>

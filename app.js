@@ -87,7 +87,7 @@ function renderAuthState(message = "") {
   const button = $("#auth-open");
   const userLabel = $("#auth-user");
   button.textContent = cloudUser ? "Keluar" : "Masuk";
-  button.title = cloudUser ? "Keluar dari workspace" : "Masuk dengan email anggota";
+  button.title = cloudUser ? "Keluar dari workspace" : "Masuk dengan Google anggota";
   userLabel.textContent = cloudUser?.email || "";
   userLabel.classList.toggle("hidden", !cloudUser);
   $("#auth-message").textContent = message;
@@ -96,21 +96,22 @@ function renderAuthState(message = "") {
   $("#add-task-button").disabled = !cloudUser || !cloudAllowed;
   $("#add-task-button-2").disabled = !cloudUser || !cloudAllowed;
   $("#board-add-button").disabled = !cloudUser || !cloudAllowed;
+  $("#manage-projects").disabled = !cloudUser || !cloudAllowed;
 }
 function openAuthDialog(message = "") {
   renderAuthState(message);
   if (!$("#auth-dialog").open) $("#auth-dialog").showModal();
-  if (cloudUser && !cloudAllowed) $("#auth-email").value = cloudUser.email || "";
 }
-async function sendLoginLink(event) {
-  event.preventDefault();
-  const email = $("#auth-email").value.trim().toLowerCase();
-  const submit = $("#auth-submit");
-  submit.disabled = true;
-  renderAuthState("Mengirim tautan masuk…");
-  const { error } = await supabaseClient.auth.signInWithOtp({ email, options: { emailRedirectTo: window.location.origin + window.location.pathname } });
-  submit.disabled = false;
-  renderAuthState(error ? `Gagal mengirim tautan: ${error.message}` : "Tautan masuk sudah dikirim. Buka email ini di perangkat yang sama untuk melanjutkan.");
+async function signInWithGoogle() {
+  if (!supabaseClient) return;
+  const button = $("#google-login");
+  button.disabled = true;
+  renderAuthState("Membuka Google sign-in…");
+  const { error } = await supabaseClient.auth.signInWithOAuth({ provider: "google", options: { redirectTo: window.location.origin + window.location.pathname } });
+  if (error) {
+    button.disabled = false;
+    renderAuthState(`Google sign-in belum siap: ${error.message}. Pastikan provider Google aktif di Supabase.`);
+  }
 }
 async function hydrateCloudTasks() {
   if (!cloudUser) return;
@@ -285,7 +286,7 @@ function renderProjects() {
   const projects = [...new Set(tasks.map((task) => task.project).filter(Boolean))].sort((a, b) => a.localeCompare(b));
   const counts = new Map(projects.map((project) => [project, tasks.filter((task) => task.project === project).length]));
   const colors = ["#6d8fea", "#dd8c51", "#36a580", "#a276ce", "#d45b73", "#55a4af", "#c69b3c"];
-  $("#project-list").innerHTML = projects.map((project, index) => `<button class="project-item" data-project="${escapeHtml(project)}"><i class="project-dot" style="background:${colors[index % colors.length]}"></i><span>${escapeHtml(project)}</span><small class="project-count">${counts.get(project)}</small></button>`).join("");
+  $("#project-list").innerHTML = projects.map((project, index) => `<div class="project-row"><button class="project-item" data-project="${escapeHtml(project)}"><i class="project-dot" style="background:${colors[index % colors.length]}"></i><span>${escapeHtml(project)}</span><small class="project-count">${counts.get(project)}</small></button><button class="project-edit" data-project="${escapeHtml(project)}" aria-label="Ubah nama ${escapeHtml(project)}" title="Ubah nama project">✎</button></div>`).join("");
   $("#project-list").innerHTML = `<div class="project-list-label">FILTER</div><button class="project-item ${selectedProject === "all" ? "project-selected" : ""}" data-project="all"><i class="project-dot" style="background:#a7b1c9"></i><span>Semua proyek</span><small class="project-count">${tasks.length}</small></button><div class="project-list-label project-web-label">DAFTAR PROYEK</div>` + $("#project-list").innerHTML;
   const allButton = $("#project-list .project-item[data-project=all]");
   if (allButton) allButton.classList.toggle("project-selected", selectedProject === "all");
@@ -293,7 +294,32 @@ function renderProjects() {
     if (button.dataset.project === selectedProject) button.classList.add("project-selected");
     button.addEventListener("click", () => { selectedProject = button.dataset.project; renderProjects(); renderTaskTable(); renderBoard(); renderMetrics(); });
   });
+  $$(".project-edit").forEach((button) => button.addEventListener("click", () => openProjectDialog(button.dataset.project)));
   $("#project-options").innerHTML = projects.map((project) => `<option value="${escapeHtml(project)}"></option>`).join("");
+  $("#rename-project-source").innerHTML = projects.map((project) => `<option value="${escapeHtml(project)}">${escapeHtml(project)}</option>`).join("");
+}
+function openProjectDialog(project = "") {
+  if (!requireLogin()) return;
+  const names = [...new Set(tasks.map((task) => task.project).filter(Boolean))].sort((a, b) => a.localeCompare(b));
+  if (!names.length) { showToast("Belum ada project untuk diubah."); return; }
+  $("#rename-project-source").innerHTML = names.map((name) => `<option value="${escapeHtml(name)}">${escapeHtml(name)}</option>`).join("");
+  $("#rename-project-source").value = names.includes(project) ? project : names[0];
+  $("#rename-project-name").value = $("#rename-project-source").value;
+  $("#project-dialog").showModal();
+}
+function renameProject(event) {
+  event.preventDefault();
+  if (!requireLogin()) return;
+  const source = $("#rename-project-source").value;
+  const next = $("#rename-project-name").value.trim();
+  if (!next) return;
+  if (source === next) { $("#project-dialog").close(); return; }
+  if (tasks.some((task) => task.project === next)) { showToast("Nama itu sudah dipakai project lain."); return; }
+  tasks.forEach((task) => { if (task.project === source) task.project = next; });
+  if (selectedProject === source) selectedProject = next;
+  $("#project-dialog").close();
+  saveTasks();
+  showToast(`Project diubah menjadi “${next}”.`);
 }
 function renderStatusOverview() {
   const keys = ["notStarted", "inProgress", "onHold", "completed"];
@@ -634,9 +660,13 @@ function wireEvents() {
       cloudUser = null; cloudAllowed = false; cloudSnapshot = []; renderAuthState("Kamu sudah keluar dari workspace.");
     } else openAuthDialog();
   });
-  $("#auth-form").addEventListener("submit", sendLoginLink);
+  $("#google-login").addEventListener("click", signInWithGoogle);
   $("#auth-close").addEventListener("click", () => $("#auth-dialog").close());
   $("#auth-cancel").addEventListener("click", () => $("#auth-dialog").close());
+  $("#manage-projects").addEventListener("click", () => openProjectDialog());
+  $("#project-form").addEventListener("submit", renameProject);
+  $("#project-close").addEventListener("click", () => $("#project-dialog").close());
+  $("#project-cancel").addEventListener("click", () => $("#project-dialog").close());
   $("#add-task-button").addEventListener("click", () => openTaskDialog());
   $("#add-task-button-2").addEventListener("click", () => openTaskDialog());
   $("#board-add-button").addEventListener("click", () => openTaskDialog());
