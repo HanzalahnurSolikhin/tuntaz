@@ -521,6 +521,7 @@ function wireEvents() {
   $("#reset-filters").addEventListener("click", () => { $("#task-search").value = ""; $("#status-filter").value = "all"; $("#priority-filter").value = "all"; selectedProject = "all"; renderAll(); });
   $("#task-status").addEventListener("change", (event) => { const input = $("#task-progress"); if (event.target.value === "completed") input.value = 100; else if (event.target.value === "notStarted") input.value = 0; else if (event.target.value === "inProgress") input.value = 10; });
   $("#sidebar-toggle").addEventListener("click", () => $(".app-shell").classList.toggle("sidebar-open"));
+  $("#sidebar-close").addEventListener("click", () => $(".app-shell").classList.remove("sidebar-open"));
   $$(".primary-nav .nav-item").forEach((link) => link.addEventListener("click", () => $(".app-shell").classList.remove("sidebar-open")));
   $("#calendar-prev").addEventListener("click", () => { visibleMonth = new Date(visibleMonth.getFullYear(), visibleMonth.getMonth() - 1, 1); renderCalendar(); });
   $("#calendar-next").addEventListener("click", () => { visibleMonth = new Date(visibleMonth.getFullYear(), visibleMonth.getMonth() + 1, 1); renderCalendar(); });
