@@ -112,7 +112,12 @@ function renderAuthState(message = "") {
 }
 function openAuthDialog(message = "") {
   renderAuthState(message);
-  if (!$("#auth-dialog").open) $("#auth-dialog").showModal();
+  $("#auth-backdrop")?.classList.add("open");
+  if (!$("#auth-dialog").open) $("#auth-dialog").show();
+}
+function closeAuthDialog() {
+  $("#auth-backdrop")?.classList.remove("open");
+  if ($("#auth-dialog").open) $("#auth-dialog").close();
 }
 function getPicProfile(value = "") {
   const key = String(value).trim().toLowerCase();
@@ -216,7 +221,7 @@ async function hydrateCloudTasksNow() {
   cloudChannel = supabaseClient.channel("tuntaz-shared-tasks").on("postgres_changes", { event: "*", schema: "public", table: "tuntaz_tasks" }, applyCloudChange).subscribe((status) => {
     if (status === "SUBSCRIBED") renderAuthState("Tersambung · perubahan tersinkron realtime");
   });
-  $("#auth-dialog").close();
+  closeAuthDialog();
 }
 function applyCloudChange(change) {
   if (!cloudAllowed) return;
@@ -742,8 +747,11 @@ function wireEvents() {
     } else openAuthDialog();
   });
   $("#google-login").addEventListener("click", signInWithGoogle);
-  $("#auth-close").addEventListener("click", () => $("#auth-dialog").close());
-  $("#auth-cancel").addEventListener("click", () => $("#auth-dialog").close());
+  $("#auth-close").addEventListener("click", closeAuthDialog);
+  $("#auth-cancel").addEventListener("click", closeAuthDialog);
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && $("#auth-dialog").open) closeAuthDialog();
+  });
   $("#manage-projects").addEventListener("click", () => openProjectDialog());
   $("#project-form").addEventListener("submit", renameProject);
   $("#project-close").addEventListener("click", () => $("#project-dialog").close());
