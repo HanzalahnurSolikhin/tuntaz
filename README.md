@@ -1,16 +1,17 @@
-# RuangTugas
+# Tuntaz
 
-Task tracker ringan untuk mengelola fitur magang Minasa Upa. Dibuat sebagai web statis tanpa proses build.
+Task tracker untuk mengelola fitur magang Minasa Upa. Dibuat sebagai web statis tanpa proses build.
 
 ## Fitur
 
 - Dashboard jumlah task, status, tenggat, dan progres per project.
-- Task tracker dengan pencarian dan filter status/prioritas.
-- Task selesai diredupkan dan dicoret, lalu bisa dibuka kembali lewat checkbox.
-- Priority board dengan kolom tinggi, sedang, rendah, ditunda, selesai, dan belum diatur.
+- Task tracker dengan pencarian, filter, dan task yang dikelompokkan per project.
+- Task selesai dicoret pada nama dan deskripsi, lalu bisa dibuka kembali lewat checkbox.
+- Priority board dengan empat kolom ringkas dan daftar task selesai yang bisa dilipat.
+- Link web, GitHub utama, PRD, dan dokumen pendukung per project.
 - Kalender bulanan untuk menandai tanggal due date.
-- Impor dan ekspor file Excel `.xlsx`.
-- Data tersimpan di `localStorage` browser yang sedang dipakai.
+- Impor dan ekspor file Excel `.xlsx`, termasuk isi project dan link pada tiap baris.
+- Data tersimpan di `localStorage` browser yang sedang dipakai; data RuangTugas lama dimigrasikan otomatis.
 
 ## Menjalankan lokal
 
@@ -22,4 +23,4 @@ Hubungkan repository ke Netlify dan gunakan publish directory `.`. Tidak ada com
 
 ## Catatan penyimpanan
 
-Versi ini menyimpan data pada browser/perangkat yang dipakai. Situs statis tidak menyinkronkan perubahan antaranggota tim. Sinkronisasi bersama dan pembaruan progres otomatis dari GitHub memerlukan layanan backend/API dan konfigurasi akses.
+Situs statis menyimpan perubahan di browser/perangkat yang dipakai. Sinkronisasi bersama dan pembaruan progres otomatis dari GitHub memerlukan layanan backend/API dan konfigurasi akses.

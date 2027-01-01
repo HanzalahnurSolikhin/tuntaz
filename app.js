@@ -1,4 +1,5 @@
-const STORE_KEY = "ruangtugas.tasks.v1";
+const STORE_KEY = "tuntaz.tasks.v1";
+const LEGACY_STORE_KEY = "ruangtugas.tasks.v1";
 const STATUS = {
   notStarted: { label: "Belum dimulai", className: "status-notStarted", color: "#98a1b2" },
   inProgress: { label: "Sedang dikerjakan", className: "status-progress", color: "#3d78de" },
@@ -37,11 +38,12 @@ const SEED_TASKS = [
   description,
   status,
   priority: "",
-  progress: status === "completed" ? 100 : status === "notStarted" ? 0 : null,
+  progress: status === "completed" ? 100 : status === "inProgress" ? 35 : 0,
   dueDate: "",
   githubUrl: "",
   prdUrl: "",
   docsUrl: "",
+  webUrl: "",
 }));
 
 let tasks = loadTasks();
@@ -54,8 +56,11 @@ const $$ = (selector) => [...document.querySelectorAll(selector)];
 
 function loadTasks() {
   try {
-    const saved = localStorage.getItem(STORE_KEY);
-    return saved ? JSON.parse(saved) : structuredClone(SEED_TASKS);
+    const saved = localStorage.getItem(STORE_KEY) || localStorage.getItem(LEGACY_STORE_KEY);
+    if (!saved) return structuredClone(SEED_TASKS);
+    const migrated = JSON.parse(saved).map((task) => ({ webUrl: "", ...task }));
+    if (!localStorage.getItem(STORE_KEY)) localStorage.setItem(STORE_KEY, JSON.stringify(migrated));
+    return migrated;
   } catch {
     return structuredClone(SEED_TASKS);
   }
@@ -88,7 +93,8 @@ function displayDate(value, options = { day: "numeric", month: "short" }) {
   return new Intl.DateTimeFormat("id-ID", options).format(date);
 }
 function initials(name) {
-  const words = String(name || "Owner").trim().split(/\s+/).filter(Boolean);
+  const words = String(name || "").trim().split(/\s+/).filter(Boolean);
+  if (!words.length || /^(belum ada|belum diatur|—)$/i.test(String(name).trim())) return "—";
   return (words.length > 1 ? words[0][0] + words[words.length - 1][0] : words[0]?.slice(0, 2) || "—").toUpperCase();
 }
 function statusOf(task) { return STATUS[task.status] || STATUS.notStarted; }
@@ -111,7 +117,7 @@ function filteredTasks() {
 }
 function taskProgress(task) {
   if (Number.isFinite(Number(task.progress)) && task.progress !== null && task.progress !== "") return Math.max(0, Math.min(100, Number(task.progress)));
-  return null;
+  return task.status === "completed" ? 100 : task.status === "notStarted" ? 0 : task.status === "inProgress" ? 10 : 0;
 }
 function renderAll() {
   renderHeader();
@@ -125,7 +131,10 @@ function renderAll() {
 }
 function renderHeader() {
   $("#today-label").textContent = new Intl.DateTimeFormat("id-ID", { weekday: "short", day: "numeric", month: "short", year: "numeric" }).format(new Date());
-  $("#nav-task-count").textContent = tasks.filter((task) => task.status !== "completed").length;
+  const activeCount = tasks.filter((task) => task.status !== "completed").length;
+  $("#nav-task-count").textContent = activeCount;
+  $("#nav-task-count").parentElement.title = `${activeCount} task belum selesai`;
+  $("#nav-task-count").parentElement.setAttribute("aria-label", `${activeCount} task aktif`);
 }
 function renderMetrics() {
   const total = tasks.length;
@@ -150,7 +159,9 @@ function renderProjects() {
   const counts = new Map(projects.map((project) => [project, tasks.filter((task) => task.project === project).length]));
   const colors = ["#6d8fea", "#dd8c51", "#36a580", "#a276ce", "#d45b73", "#55a4af", "#c69b3c"];
   $("#project-list").innerHTML = projects.map((project, index) => `<button class="project-item" data-project="${escapeHtml(project)}"><i class="project-dot" style="background:${colors[index % colors.length]}"></i><span>${escapeHtml(project)}</span><small class="project-count">${counts.get(project)}</small></button>`).join("");
-  $("#project-list").insertAdjacentHTML("afterbegin", `<button class="project-item ${selectedProject === "all" ? "project-selected" : ""}" data-project="all"><i class="project-dot" style="background:#a7b1c9"></i><span>Semua proyek</span><small class="project-count">${tasks.length}</small></button>`);
+  $("#project-list").innerHTML = `<div class="project-list-label">Semua proyek</div><button class="project-item ${selectedProject === "all" ? "project-selected" : ""}" data-project="all"><i class="project-dot" style="background:#a7b1c9"></i><span>Semua proyek</span><small class="project-count">${tasks.length}</small></button><div class="project-list-label project-web-label">Semua web</div>` + $("#project-list").innerHTML;
+  const allButton = $("#project-list .project-item[data-project=all]");
+  if (allButton) allButton.classList.toggle("project-selected", selectedProject === "all");
   $$(".project-item").forEach((button) => {
     if (button.dataset.project === selectedProject) button.classList.add("project-selected");
     button.addEventListener("click", () => { selectedProject = button.dataset.project; renderProjects(); renderTaskTable(); renderBoard(); renderMetrics(); });
@@ -186,30 +197,40 @@ function renderProjectProgress() {
 function renderTaskTable() {
   const view = filteredTasks();
   const body = $("#task-table-body");
-  body.innerHTML = view.map((task) => {
+  const grouped = new Map();
+  view.forEach((task) => { const name = task.project || "Tanpa project"; if (!grouped.has(name)) grouped.set(name, []); grouped.get(name).push(task); });
+  const projectNames = [...grouped.keys()].sort((a, b) => Number(grouped.get(a).every((task) => task.status === "completed")) - Number(grouped.get(b).every((task) => task.status === "completed")) || a.localeCompare(b));
+  body.innerHTML = projectNames.flatMap((project) => {
+    const rows = grouped.get(project).sort((a, b) => Number(a.status === "completed") - Number(b.status === "completed") || a.title.localeCompare(b.title));
+    const projectLinks = renderProjectLinks(rows);
+    return rows.map((task, index) => {
     const status = statusOf(task);
     const priority = priorityOf(task);
     const progress = taskProgress(task);
     const overdue = isOverdue(task);
     return `<tr class="task-row ${task.status === "completed" ? "completed" : ""}" data-id="${escapeHtml(task.id)}">
+      ${index === 0 ? `<td class="project-group-cell" rowspan="${rows.length}"><span class="project-cell" title="${escapeHtml(project)}">${escapeHtml(project)}</span></td>` : ""}
       <td class="check-col"><input class="task-check" type="checkbox" aria-label="Tandai ${escapeHtml(task.title)} selesai" ${task.status === "completed" ? "checked" : ""}></td>
       <td><div class="task-main"><span class="task-title" title="${escapeHtml(task.title)}">${escapeHtml(task.title)}</span><span class="task-description" title="${escapeHtml(task.description)}">${escapeHtml(task.description || "Tanpa deskripsi")}</span></div></td>
-      <td><span class="project-cell" title="${escapeHtml(task.project)}">${escapeHtml(task.project || "—")}</span></td>
-      <td><span class="owner-cell"><i class="owner-avatar">${escapeHtml(initials(task.owner))}</i>${escapeHtml(task.owner || "Belum ada")}</span></td>
-      <td><span class="priority-pill ${priority.className}">${priority.label}</span></td>
-      <td><span class="status-pill ${status.className}">${status.label}</span></td>
+      <td><span class="owner-cell"><i class="owner-avatar" title="${escapeHtml(task.owner || "Owner belum diatur")}">${escapeHtml(initials(task.owner))}</i></span></td>
+      <td class="state-cell"><span class="status-pill ${status.className}">${status.label}</span><span class="priority-pill ${priority.className}" title="Prioritas: ${priority.label}">${task.priority ? priority.label : "·"}</span></td>
       <td><span class="due-date ${overdue ? "overdue" : ""}">${task.dueDate ? escapeHtml(displayDate(task.dueDate)) : "—"}${overdue ? " !" : ""}</span></td>
-      <td class="progress-cell"><div class="progress-value-line"><span class="progress-track"><span class="progress-fill ${task.status === "completed" ? "done" : progress === 0 ? "zero" : ""}" style="width:${progress ?? 0}%"></span></span><span class="progress-number">${progress === null ? "—" : `${progress}%`}</span></div></td>
-      <td class="resources-cell">${renderTaskLinks(task)}</td>
+      <td class="progress-cell"><div class="progress-value-line"><span class="progress-track"><span class="progress-fill ${task.status === "completed" ? "done" : progress === 0 ? "zero" : ""}" style="width:${progress}%"></span></span><span class="progress-number">${progress}%</span></div></td>
+      ${index === 0 ? `<td class="resources-cell" rowspan="${rows.length}">${projectLinks}</td>` : ""}
       <td class="action-col"><button class="row-more" aria-label="Edit ${escapeHtml(task.title)}" title="Edit task">···</button></td>
     </tr>`;
-  }).join("");
+  }); }).join("");
   $("#empty-state").classList.toggle("hidden", view.length > 0);
   body.querySelectorAll(".task-row").forEach((row) => {
     row.querySelector(".task-check").addEventListener("change", () => toggleCompleted(row.dataset.id));
     row.querySelector(".row-more").addEventListener("click", () => openTaskDialog(row.dataset.id));
     row.querySelector(".task-main").addEventListener("click", () => openTaskDialog(row.dataset.id));
   });
+}
+function renderProjectLinks(rows) {
+  const first = rows.find((task) => safeUrl(task.webUrl) || safeUrl(task.githubUrl) || safeUrl(task.prdUrl) || safeUrl(task.docsUrl)) || rows[0] || {};
+  const links = [[`Buka ${first.project || "project"}`, first.webUrl, "resource-web"], ["GitHub", first.githubUrl, "resource-github"], ["PRD", first.prdUrl, "resource-prd"], ["Docs", first.docsUrl, "resource-docs"]].filter(([, url]) => safeUrl(url));
+  return links.length ? `<span class="task-resources">${links.map(([label, url, cls]) => `<a class="task-resource ${cls}" href="${escapeHtml(safeUrl(url))}" target="_blank" rel="noopener noreferrer">${escapeHtml(label)}</a>`).join("")}</span>` : `<span class="resource-empty">—</span>`;
 }
 function renderTaskLinks(task) {
   const links = [
@@ -221,28 +242,30 @@ function renderTaskLinks(task) {
 }
 function getBoardGroups() {
   const groups = [
-    { key: "high", title: "PRIORITAS TINGGI", color: "#df4c4d", items: [] },
-    { key: "medium", title: "PRIORITAS SEDANG", color: "#ea9823", items: [] },
-    { key: "low", title: "PRIORITAS RENDAH", color: "#179669", items: [] },
-    { key: "onHold", title: "DITUNDA", color: "#7e8798", items: [] },
-    { key: "completed", title: "SELESAI", color: "#159a6a", items: [] },
-    { key: "none", title: "BELUM DIATUR", color: "#9aa4b6", items: [] },
+    { key: "high", title: "Tinggi", color: "#df4c4d", items: [] },
+    { key: "medium", title: "Sedang", color: "#ea9823", items: [] },
+    { key: "low", title: "Rendah", color: "#179669", items: [] },
+    { key: "other", title: "Belum diatur / ditunda", color: "#9aa4b6", items: [] },
   ];
   for (const task of filteredTasks()) {
-    const key = task.status === "completed" ? "completed" : task.status === "onHold" ? "onHold" : task.priority || "none";
+    if (task.status === "completed") continue;
+    const key = task.status === "onHold" ? "other" : task.priority || "other";
     groups.find((group) => group.key === key).items.push(task);
   }
   return groups;
 }
 function renderBoard() {
   const groups = getBoardGroups();
-  $("#priority-board-columns").innerHTML = groups.map((group) => `<section class="board-column" aria-label="${group.title}"><div class="board-column-head"><i class="board-column-indicator" style="background:${group.color}"></i><span class="board-column-name">${group.title}</span><span class="board-column-count">${group.items.length}</span></div><div class="board-cards">${group.items.length ? group.items.map((task) => renderBoardCard(task)).join("") : `<div class="board-empty">Belum ada task di sini</div>`}</div></section>`).join("");
+  $("#priority-board-columns").innerHTML = groups.map((group) => `<section class="board-column" aria-label="${group.title}"><div class="board-column-head"><i class="board-column-indicator" style="background:${group.color}"></i><span class="board-column-name">${group.title}</span><span class="board-column-count">${group.items.length}</span></div><div class="board-cards">${group.items.length ? group.items.map((task) => renderBoardCard(task)).join("") : `<div class="board-empty">Kosong</div>`}</div></section>`).join("");
+  const completed = filteredTasks().filter((task) => task.status === "completed");
+  $("#completed-board-summary").textContent = `Selesai (${completed.length})`;
+  $("#completed-board-cards").innerHTML = completed.map((task) => renderBoardCard(task)).join("") || `<div class="board-empty">Belum ada task selesai</div>`;
   $$(".board-card").forEach((card) => card.addEventListener("click", () => openTaskDialog(card.dataset.id)));
 }
 function renderBoardCard(task) {
   const priorityClass = task.priority ? `prio-${task.priority}` : "";
   const progress = taskProgress(task);
-  return `<article class="board-card ${priorityClass}" data-id="${escapeHtml(task.id)}"><strong class="board-card-title" title="${escapeHtml(task.title)}">${escapeHtml(task.title)}</strong><span class="board-card-project">${escapeHtml(task.project || "Tanpa project")}</span><div class="board-card-meta"><span class="board-card-date">${task.dueDate ? `◷ ${escapeHtml(displayDate(task.dueDate, { day: "numeric", month: "short" }))}` : "Belum ada due date"}</span><i class="board-card-owner" title="${escapeHtml(task.owner || "Owner belum diatur")}">${escapeHtml(initials(task.owner))}</i></div><div class="board-card-progress"><span class="progress-track"><span class="progress-fill ${task.status === "completed" ? "done" : ""}" style="width:${progress ?? 0}%"></span></span><span>${progress === null ? "—" : `${progress}%`}</span></div></article>`;
+  return `<article class="board-card ${priorityClass} ${task.status === "completed" ? "completed" : ""}" data-id="${escapeHtml(task.id)}"><strong class="board-card-title" title="${escapeHtml(task.title)}">${escapeHtml(task.title)}</strong><span class="board-card-project">${escapeHtml(task.project || "Tanpa project")}</span><div class="board-card-meta"><span class="board-card-date">${task.dueDate ? `◷ ${escapeHtml(displayDate(task.dueDate, { day: "numeric", month: "short" }))}` : "Tanpa tenggat"}</span><i class="board-card-owner" title="${escapeHtml(task.owner || "Owner belum diatur")}">${escapeHtml(initials(task.owner))}</i></div><div class="board-card-progress"><span class="progress-track"><span class="progress-fill ${task.status === "completed" ? "done" : ""}" style="width:${progress}%"></span></span><span>${progress}%</span></div></article>`;
 }
 function renderCalendar() {
   $("#calendar-month").textContent = new Intl.DateTimeFormat("id-ID", { month: "long", year: "numeric" }).format(visibleMonth);
@@ -278,9 +301,17 @@ function showToast(message) {
 function toggleCompleted(id) {
   const task = tasks.find((item) => item.id === id);
   if (!task) return;
-  task.status = task.status === "completed" ? "inProgress" : "completed";
-  if (task.status === "completed") task.progress = 100;
-  else if (task.progress === 100) task.progress = 0;
+  if (task.status === "completed") {
+    task.status = task.previousStatus || "inProgress";
+    task.progress = task.previousProgress ?? (task.status === "inProgress" ? 10 : 0);
+    delete task.previousStatus;
+    delete task.previousProgress;
+  } else {
+    task.previousStatus = task.status;
+    task.previousProgress = taskProgress(task);
+    task.status = "completed";
+    task.progress = 100;
+  }
   saveTasks();
   showToast(task.status === "completed" ? "Task ditandai selesai." : "Task dibuka kembali.");
 }
@@ -293,13 +324,15 @@ function openTaskDialog(id = "") {
   $("#task-description").value = task?.description || "";
   $("#task-project").value = task?.project || "";
   $("#task-owner").value = task?.owner || "";
-  $("#task-priority").value = task?.priority || (task ? "" : "medium");
+  $("#task-priority").value = task?.priority || "";
   $("#task-status").value = task?.status || "notStarted";
   $("#task-progress").value = task?.progress ?? "";
   $("#task-due-date").value = task?.dueDate || "";
   $("#task-github-url").value = task?.githubUrl || "";
   $("#task-prd-url").value = task?.prdUrl || "";
   $("#task-docs-url").value = task?.docsUrl || "";
+  $("#task-web-url").value = task?.webUrl || "";
+  $("#apply-project-links").checked = false;
   $("#delete-task").classList.toggle("hidden", !task);
   $("#task-dialog").showModal();
   setTimeout(() => $("#task-title").focus(), 20);
@@ -312,6 +345,7 @@ function saveTaskFromForm(event) {
   let progress = progressText === "" ? null : Math.max(0, Math.min(100, Number(progressText)));
   if (status === "completed") progress = 100;
   if (status === "notStarted" && progress === null) progress = 0;
+  if (status === "inProgress" && progress === null) progress = id ? (tasks.find((task) => task.id === id)?.progress ?? 10) : 10;
   const values = {
     project: $("#task-project").value.trim(),
     title: $("#task-title").value.trim(),
@@ -324,14 +358,16 @@ function saveTaskFromForm(event) {
     githubUrl: $("#task-github-url").value.trim(),
     prdUrl: $("#task-prd-url").value.trim(),
     docsUrl: $("#task-docs-url").value.trim(),
+    webUrl: $("#task-web-url").value.trim(),
   };
   if (!values.title) return;
   if (id) {
     const index = tasks.findIndex((task) => task.id === id);
     if (index >= 0) tasks[index] = { ...tasks[index], ...values };
   } else {
-    tasks.unshift({ id: `task-${crypto.randomUUID()}`, ...values, githubUrl: "", prdUrl: "", docsUrl: "" });
+    tasks.unshift({ id: `task-${crypto.randomUUID()}`, ...values });
   }
+  if ($("#apply-project-links").checked && values.project) tasks.filter((task) => task.project === values.project).forEach((task) => { task.webUrl = values.webUrl; task.githubUrl = values.githubUrl; task.prdUrl = values.prdUrl; task.docsUrl = values.docsUrl; });
   $("#task-dialog").close();
   selectedProject = "all";
   saveTasks();
@@ -376,12 +412,13 @@ function importWorkbook(file) {
         const rows = XLSX.utils.sheet_to_json(workbook.Sheets[name], { header: 1, defval: "", raw: true });
         const headerIndex = rows.findIndex((row) => row.some((value) => String(value).trim().toLowerCase() === "fitur") && row.some((value) => String(value).trim().toLowerCase() === "status"));
         const header = headerIndex < 0 ? [] : rows[headerIndex].map((value) => String(value).trim().toLowerCase());
-        const score = ["project", "judul web", "progress %", "github utama project", "link prd", "dokumen pendukung", "jobdesc pic"].filter((label) => header.includes(label)).length;
+      const score = ["project", "judul web", "link web (url)", "progress %", "github utama project", "link prd", "dokumen pendukung", "jobdesc pic"].filter((label) => header.includes(label)).length;
         return { name, rows, headerIndex, header, score };
       }).sort((a, b) => b.score - a.score);
       const selected = candidates.find((candidate) => candidate.headerIndex >= 0);
       if (!selected) throw new Error("Tidak menemukan kolom Fitur dan Status.");
-      const { rows, headerIndex, header } = selected;
+      const { rows, headerIndex, header, name: sheetName } = selected;
+      const worksheet = workbook.Sheets[sheetName];
       const column = (name) => header.indexOf(name.toLowerCase());
       const featureCol = column("Fitur");
       const projectCol = column("Project") >= 0 ? column("Project") : column("Judul Web");
@@ -394,15 +431,26 @@ function importWorkbook(file) {
       const githubCol = column("GitHub utama project");
       const prdCol = column("Link PRD");
       const docsCol = column("Dokumen pendukung");
+      const webCol = column("Link Web (URL)") >= 0 ? column("Link Web (URL)") : column("Link Web");
       let previousProject = "";
+      let previousWeb = "";
+      let previousGithub = "";
+      let previousPrd = "";
+      let previousDocs = "";
       const imported = [];
-      for (const row of rows.slice(headerIndex + 1)) {
+      for (const [offset, row] of rows.slice(headerIndex + 1).entries()) {
         const title = String(row[featureCol >= 0 ? featureCol : column("Task")] || "").trim();
         if (row[projectCol]) previousProject = String(row[projectCol]).trim();
+        const webAddress = webCol >= 0 ? XLSX.utils.encode_cell({ r: headerIndex + 1 + offset, c: webCol }) : "";
+        const webCell = webAddress && worksheet[webAddress]?.l?.Target ? worksheet[webAddress].l.Target : webCol >= 0 ? row[webCol] : "";
+        if (webCell) previousWeb = String(webCell).trim();
+        if (githubCol >= 0 && row[githubCol]) previousGithub = String(row[githubCol]).trim();
+        if (prdCol >= 0 && row[prdCol]) previousPrd = String(row[prdCol]).trim();
+        if (docsCol >= 0 && row[docsCol]) previousDocs = String(row[docsCol]).trim();
         if (!title || title.toLowerCase() === "fitur") continue;
         const status = mapStatus(statusCol >= 0 ? row[statusCol] : "");
         const rawProgress = progressCol >= 0 ? row[progressCol] : "";
-        let progress = rawProgress === "" || rawProgress === null ? (status === "completed" ? 100 : status === "notStarted" ? 0 : null) : Number(rawProgress);
+        let progress = rawProgress === "" || rawProgress === null ? (status === "completed" ? 100 : status === "notStarted" ? 0 : status === "inProgress" ? 10 : 0) : Number(rawProgress);
         if (typeof rawProgress === "string" && rawProgress.includes("%")) progress = Number(rawProgress.replace("%", ""));
         if (progress !== null && progress <= 1 && progress > 0) progress *= 100;
         imported.push({
@@ -415,9 +463,10 @@ function importWorkbook(file) {
           status,
           progress,
           dueDate: dueCol >= 0 ? parseImportDate(row[dueCol]) : "",
-          githubUrl: String(githubCol >= 0 ? row[githubCol] || "" : ""),
-          prdUrl: String(prdCol >= 0 ? row[prdCol] || "" : ""),
-          docsUrl: String(docsCol >= 0 ? row[docsCol] || "" : ""),
+          webUrl: previousWeb,
+          githubUrl: previousGithub,
+          prdUrl: previousPrd,
+          docsUrl: previousDocs,
         });
       }
       if (!imported.length) throw new Error("File terbaca, tetapi tidak ada task pada tabel.");
@@ -447,15 +496,15 @@ function exportWorkbook() {
     showToast("Fitur Excel belum siap. Periksa koneksi internet, lalu coba lagi.");
     return;
   }
-  const headers = ["Project", "Fitur", "Jobdesc PIC", "PIC", "Priority", "Status", "Progress %", "Start Date", "Due Date", "GitHub utama project", "Link PRD", "Dokumen pendukung"];
-  const rows = tasks.map((task) => [task.project, task.title, task.description, task.owner, PRIORITY[task.priority]?.label || "", STATUS[task.status]?.label || task.status, task.progress === null ? "" : `${task.progress}%`, task.startDate || "", task.dueDate || "", task.githubUrl || "", task.prdUrl || "", task.docsUrl || ""]);
+  const headers = ["Project", "Fitur", "Jobdesc PIC", "PIC", "Priority", "Status", "Progress %", "Start Date", "Due Date", "Link Web (URL)", "GitHub utama project", "Link PRD", "Dokumen pendukung"];
+  const rows = tasks.map((task) => [task.project, task.title, task.description, task.owner, PRIORITY[task.priority]?.label || "", STATUS[task.status]?.label || task.status, `${taskProgress(task)}%`, task.startDate || "", task.dueDate || "", task.webUrl || "", task.githubUrl || "", task.prdUrl || "", task.docsUrl || ""]);
   const workbook = XLSX.utils.book_new();
   const sheet = XLSX.utils.aoa_to_sheet([headers, ...rows]);
   sheet["!cols"] = [{ wch: 24 }, { wch: 34 }, { wch: 70 }, { wch: 18 }, { wch: 16 }, { wch: 23 }, { wch: 14 }, { wch: 16 }, { wch: 16 }, { wch: 42 }, { wch: 34 }, { wch: 36 }];
   XLSX.utils.book_append_sheet(workbook, sheet, "Task Tracker");
-  const guide = XLSX.utils.aoa_to_sheet([["RuangTugas"], ["Progress disimpan dalam localStorage browser. Gunakan Impor Excel dan Ekspor Excel untuk bertukar file."], ["Status", "Priority", "Progress %", "Due Date"], ["Belum dimulai / Sedang dikerjakan / Ditunda / Selesai", "Tinggi / Sedang / Rendah", "0% sampai 100%", "YYYY-MM-DD"]]);
+  const guide = XLSX.utils.aoa_to_sheet([["Tuntaz"], ["Progress disimpan dalam localStorage browser. Gunakan Impor Excel dan Ekspor Excel untuk bertukar file."], ["Status", "Priority", "Progress %", "Due Date"], ["Belum dimulai / Sedang dikerjakan / Ditunda / Selesai", "Tinggi / Sedang / Rendah", "0% sampai 100%", "YYYY-MM-DD"]]);
   XLSX.utils.book_append_sheet(workbook, guide, "Panduan");
-  XLSX.writeFile(workbook, `RuangTugas-${dateKey(new Date())}.xlsx`);
+  XLSX.writeFile(workbook, `Tuntaz-${dateKey(new Date())}.xlsx`);
   showToast("File Excel berhasil disiapkan.");
 }
 function wireEvents() {
@@ -469,6 +518,10 @@ function wireEvents() {
   $("#task-search").addEventListener("input", () => { renderTaskTable(); renderBoard(); renderMetrics(); });
   $("#status-filter").addEventListener("change", () => { renderTaskTable(); renderBoard(); renderMetrics(); });
   $("#priority-filter").addEventListener("change", () => { renderTaskTable(); renderBoard(); renderMetrics(); });
+  $("#reset-filters").addEventListener("click", () => { $("#task-search").value = ""; $("#status-filter").value = "all"; $("#priority-filter").value = "all"; selectedProject = "all"; renderAll(); });
+  $("#task-status").addEventListener("change", (event) => { const input = $("#task-progress"); if (event.target.value === "completed") input.value = 100; else if (event.target.value === "notStarted") input.value = 0; else if (event.target.value === "inProgress") input.value = 10; });
+  $("#sidebar-toggle").addEventListener("click", () => $(".app-shell").classList.toggle("sidebar-open"));
+  $$(".primary-nav .nav-item").forEach((link) => link.addEventListener("click", () => $(".app-shell").classList.remove("sidebar-open")));
   $("#calendar-prev").addEventListener("click", () => { visibleMonth = new Date(visibleMonth.getFullYear(), visibleMonth.getMonth() - 1, 1); renderCalendar(); });
   $("#calendar-next").addEventListener("click", () => { visibleMonth = new Date(visibleMonth.getFullYear(), visibleMonth.getMonth() + 1, 1); renderCalendar(); });
   $("#calendar-today").addEventListener("click", () => { selectedDate = dateKey(new Date()); visibleMonth = new Date(new Date().getFullYear(), new Date().getMonth(), 1); renderCalendar(); });
@@ -476,6 +529,11 @@ function wireEvents() {
   $("#excel-file").addEventListener("change", (event) => { if (event.target.files[0]) importWorkbook(event.target.files[0]); });
   $("#export-button").addEventListener("click", exportWorkbook);
   $("#help-button").addEventListener("click", () => showToast("Gunakan task baru untuk mengatur prioritas, owner, progres, dan due date. Selesai bisa dibuka kembali lewat checkbox."));
+  if ("IntersectionObserver" in window) {
+    const sections = ["overview", "task-tracker", "priority-board", "calendar"].map((id) => document.getElementById(id));
+    const observer = new IntersectionObserver((entries) => { const visible = entries.filter((entry) => entry.isIntersecting).sort((a, b) => b.intersectionRatio - a.intersectionRatio)[0]; if (!visible) return; $$(".primary-nav .nav-item").forEach((link) => link.classList.toggle("active", link.getAttribute("href") === `#${visible.target.id}`)); }, { rootMargin: "-18% 0px -62% 0px", threshold: [0, .2, .5] });
+    sections.forEach((section) => observer.observe(section));
+  }
 }
 wireEvents();
 renderAll();
