@@ -2,7 +2,7 @@ const STORE_KEY = "tuntaz.tasks.v1";
 const LEGACY_STORE_KEY = "ruangtugas.tasks.v1";
 const SUPABASE_URL = "https://hwwouauwoguoxsjfybnl.supabase.co";
 const SUPABASE_PUBLISHABLE_KEY = "sb_publishable__Yg2SwedFyF5yAcq8T8v2A_tiVo0ITC";
-const GOOGLE_CLIENT_ID = window.TUNTAZ_GOOGLE_CLIENT_ID || "<GOOGLE_CLIENT_ID>";
+const GOOGLE_CLIENT_ID = window.TUNTAZ_GOOGLE_CLIENT_ID || "269405506334-2pn565d3peej4649lffpr2llgrttcvvb.apps.googleusercontent.com";
 const supabaseClient = window.supabase?.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
 const STATUS = {
   notStarted: { label: "Belum dimulai", className: "status-notStarted", color: "#98a1b2" },
@@ -424,11 +424,11 @@ function renderTaskTable() {
     const rows = grouped.get(project).sort((a, b) => Number(a.status === "completed") - Number(b.status === "completed") || a.title.localeCompare(b.title));
     const projectLinks = renderProjectLinks(rows);
     return rows.map((task, index) => {
-    const status = statusOf(task);
-    const priority = priorityOf(task);
-    const progress = taskProgress(task);
-    const overdue = isOverdue(task);
-    return `<tr class="task-row ${task.status === "completed" ? "completed" : ""}" data-id="${escapeHtml(task.id)}">
+      const status = statusOf(task);
+      const priority = priorityOf(task);
+      const progress = taskProgress(task);
+      const overdue = isOverdue(task);
+      return `<tr class="task-row ${task.status === "completed" ? "completed" : ""}" data-id="${escapeHtml(task.id)}">
       ${index === 0 ? `<td class="project-group-cell" rowspan="${rows.length}"><span class="project-cell" title="${escapeHtml(project)}">${escapeHtml(project)}</span></td>` : ""}
       <td class="check-col"><input class="task-check" type="checkbox" aria-label="Tandai ${escapeHtml(task.title)} selesai" ${task.status === "completed" ? "checked" : ""}></td>
       <td><div class="task-main"><span class="task-title" title="${escapeHtml(task.title)}">${escapeHtml(task.title)}</span><span class="task-description" title="${escapeHtml(task.description)}">${escapeHtml(task.description || "Tanpa deskripsi")}</span></div></td>
@@ -439,7 +439,8 @@ function renderTaskTable() {
       ${index === 0 ? `<td class="resources-cell" rowspan="${rows.length}">${projectLinks}</td>` : ""}
       <td class="action-col"><button class="row-more" aria-label="Edit ${escapeHtml(task.title)}" title="Edit task">···</button></td>
     </tr>`;
-  }); }).join("");
+    });
+  }).join("");
   $("#task-card-groups").innerHTML = projectNames.map((project) => {
     const rows = grouped.get(project).sort((a, b) => Number(a.status === "completed") - Number(b.status === "completed") || a.title.localeCompare(b.title));
     return `<section class="task-project-group"><header class="task-project-header"><strong>${escapeHtml(project)}</strong>${renderProjectLinks(rows)}</header><div class="task-project-cards">${rows.map((task) => {
@@ -638,7 +639,7 @@ function importWorkbook(file) {
         const rows = XLSX.utils.sheet_to_json(workbook.Sheets[name], { header: 1, defval: "", raw: true });
         const headerIndex = rows.findIndex((row) => row.some((value) => String(value).trim().toLowerCase() === "fitur") && row.some((value) => String(value).trim().toLowerCase() === "status"));
         const header = headerIndex < 0 ? [] : rows[headerIndex].map((value) => String(value).trim().toLowerCase());
-      const score = ["project", "judul web", "link web (url)", "progress %", "github utama project", "link prd", "dokumen pendukung", "jobdesc pic"].filter((label) => header.includes(label)).length;
+        const score = ["project", "judul web", "link web (url)", "progress %", "github utama project", "link prd", "dokumen pendukung", "jobdesc pic"].filter((label) => header.includes(label)).length;
         return { name, rows, headerIndex, header, score };
       }).sort((a, b) => b.score - a.score);
       const selected = candidates.find((candidate) => candidate.headerIndex >= 0);
