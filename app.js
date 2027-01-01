@@ -17,10 +17,10 @@ const PRIORITY = {
   none: { label: "Belum diatur", className: "priority-none", color: "#9aa4b6" },
 };
 const PIC_PROFILES = {
-  hanz: { name: "Hanz", initials: "HA", photo: "" },
-  gabriel: { name: "Gabriel", initials: "GA", photo: "" },
-  fajar: { name: "Fajar", initials: "FA", photo: "" },
-  gab: { name: "Gabriel", initials: "GA", photo: "" },
+  hanz: { name: "Hanz", initials: "HA", photo: "assets/profiles/hanz.jpg" },
+  gabriel: { name: "Gabriel", initials: "GA", photo: "assets/profiles/gabriel.jpg" },
+  fajar: { name: "Fajar", initials: "FA", photo: "assets/profiles/fajar.jpg" },
+  gab: { name: "Gabriel", initials: "GA", photo: "assets/profiles/gabriel.jpg" },
 };
 const SEED_TASKS = [
   ["SENIMAN", "Portal dan navigasi", "gab", "Migrasi portal dari Google Sites. Siapkan Beranda, Profil Admin TU, Bank Data, Survei, Galeri, Saran, dan halaman Admin.", "completed"],
@@ -100,10 +100,15 @@ function renderAuthState(message = "") {
   const metadata = cloudUser?.user_metadata || {};
   const displayName = metadata.full_name || metadata.name || cloudUser?.email?.split("@")[0] || "Hanz";
   const profileInitials = initials(displayName) || "HZ";
+  const matchedPic = Object.entries(PIC_PROFILES).find(([, profile]) => displayName.toLowerCase().includes(profile.name.toLowerCase()));
+  const profile = matchedPic?.[1];
   $("#profile-name").textContent = displayName;
   $("#sidebar-profile-name").textContent = displayName;
-  $("#profile-avatar").textContent = profileInitials;
-  $("#sidebar-profile-avatar").textContent = profileInitials;
+  for (const avatar of [$("#profile-avatar"), $("#sidebar-profile-avatar")]) {
+    avatar.innerHTML = profile?.photo ? `<img src="${escapeHtml(profile.photo)}" alt="" class="avatar-photo">` : profileInitials;
+    avatar.dataset.pic = matchedPic?.[0] || "hanz";
+    avatar.classList.add("profile-photo-trigger");
+  }
   $("#auth-message").textContent = message;
   $("#auth-message").classList.toggle("error", Boolean(message && /belum diizinkan|gagal|error/i.test(message)));
   $("#sync-state").textContent = message || (cloudAllowed ? "Tersinkron dengan Supabase" : "Masuk untuk menyinkronkan task");
@@ -130,7 +135,15 @@ function renderPic(value = "", compact = false) {
   const avatar = profile.photo
     ? `<img class="pic-avatar" src="${escapeHtml(profile.photo)}" alt="" loading="lazy">`
     : `<span class="pic-avatar" aria-hidden="true">${escapeHtml(profile.initials || "?")}</span>`;
-  return `<span class="pic-chip ${compact ? "pic-compact" : ""}">${avatar}<span class="pic-name">${escapeHtml(profile.name)}</span></span>`;
+  const key = String(value).trim().toLowerCase();
+  return `<button type="button" class="pic-chip ${compact ? "pic-compact" : ""}" data-pic="${escapeHtml(key)}" aria-label="Lihat profil ${escapeHtml(profile.name)}">${avatar}<span class="pic-name">${escapeHtml(profile.name)}</span></button>`;
+}
+function openPicProfile(key) {
+  const profile = PIC_PROFILES[key] || PIC_PROFILES.hanz;
+  $("#pic-profile-name").textContent = profile.name;
+  $("#pic-profile-image").src = profile.photo;
+  $("#pic-profile-image").alt = `Foto profil ${profile.name}`;
+  $("#pic-profile-dialog").showModal();
 }
 function createNonce() {
   const bytes = crypto.getRandomValues(new Uint8Array(32));
@@ -479,6 +492,7 @@ function renderTaskTable() {
     row.querySelector(".row-more").addEventListener("click", () => openTaskDialog(row.dataset.id));
     row.querySelector(".task-main").addEventListener("click", () => openTaskDialog(row.dataset.id));
   });
+  $$(".pic-chip").forEach((button) => button.addEventListener("click", (event) => { event.stopPropagation(); openPicProfile(button.dataset.pic); }));
   $("#task-card-groups").querySelectorAll(".task-mobile-card").forEach((card) => {
     card.querySelector(".task-check").addEventListener("change", () => toggleCompleted(card.dataset.id));
     card.querySelector(".row-more").addEventListener("click", () => openTaskDialog(card.dataset.id));
@@ -519,6 +533,7 @@ function renderBoard() {
   $("#completed-board-summary").textContent = `Selesai (${completed.length})`;
   $("#completed-board-cards").innerHTML = completed.map((task) => renderBoardCard(task)).join("") || `<div class="board-empty">Belum ada task selesai</div>`;
   $$(".board-card").forEach((card) => card.addEventListener("click", () => openTaskDialog(card.dataset.id)));
+  $$(".board-card .pic-chip").forEach((button) => button.addEventListener("click", (event) => { event.stopPropagation(); openPicProfile(button.dataset.pic); }));
 }
 function renderBoardCard(task) {
   const priorityClass = task.priority ? `prio-${task.priority}` : "";
@@ -770,6 +785,8 @@ function wireEvents() {
   });
   $("#auth-close").addEventListener("click", closeAuthDialog);
   $("#auth-cancel").addEventListener("click", closeAuthDialog);
+  [$("#profile-avatar"), $("#sidebar-profile-avatar")].forEach((button) => button.addEventListener("click", () => openPicProfile(button.dataset.pic || "hanz")));
+  $("#pic-profile-close").addEventListener("click", () => $("#pic-profile-dialog").close());
   document.addEventListener("keydown", (event) => {
     if (event.key === "Escape" && $("#auth-dialog").open) closeAuthDialog();
   });

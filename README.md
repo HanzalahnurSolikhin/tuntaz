@@ -32,4 +32,4 @@ Buka `index.html` di browser. Impor dan ekspor Excel memakai SheetJS dari CDN, j
 
 Impor repository `HanzalahnurSolikhin/tuntaz` di Vercel dan gunakan root project. Situs tidak memerlukan proses build. Setelah mendapat domain Vercel, daftarkan domain itu di URL Configuration Supabase.
 
-Progress task tersinkron realtime saat anggota memperbarui Tuntaz. GitHub belum menjadi sumber progress otomatis; untuk itu task perlu dipetakan ke GitHub Issues/Projects atau workflow yang disepakati.
+Progress task tersinkron realtime saat anggota memperbarui Tuntaz. Task dengan GitHub Issue/PR memetakan persen otomatis dari checklist Markdown; Issue tertutup = 100%.

@@ -29,7 +29,7 @@
       <div class="side-project-heading"><div class="side-label">PROYEK</div><button class="sidebar-manage" id="manage-projects" title="Ubah nama project">Kelola</button></div>
       <div class="project-list" id="project-list"></div>
       <div class="sidebar-spacer"></div>
-      <div class="side-footer"><span class="avatar avatar-navy" id="sidebar-profile-avatar">HZ</span><span class="profile-copy"><strong id="sidebar-profile-name">Hanz</strong><small id="sidebar-profile-role">Anggota Tuntaz</small></span></div>
+      <div class="side-footer"><button type="button" class="avatar avatar-navy profile-photo-trigger" id="sidebar-profile-avatar" data-pic="hanz" aria-label="Lihat foto profil">HZ</button><span class="profile-copy"><strong id="sidebar-profile-name">Hanz</strong><small id="sidebar-profile-role">Anggota Tuntaz</small></span></div>
     </aside>
 
     <main class="main-content" id="top">
@@ -39,7 +39,7 @@
           <button class="icon-button" id="help-button" aria-label="Bantuan" title="Bantuan">?</button>
           <span class="top-date" id="today-label"></span>
           <button class="button button-quiet button-small auth-open" id="auth-open">Masuk</button>
-          <div class="profile-chip"><span class="avatar avatar-blue" id="profile-avatar">HZ</span><span class="profile-name" id="profile-name">Hanz</span></div>
+          <div class="profile-chip"><button type="button" class="avatar avatar-blue profile-photo-trigger" id="profile-avatar" data-pic="hanz" aria-label="Lihat foto profil">HZ</button><span class="profile-name" id="profile-name">Hanz</span></div>
         </div>
       </header>
 
@@ -122,6 +122,11 @@
       <div class="google-button-wrap"><div id="google-button-host"></div></div>
       <div class="dialog-actions auth-actions"><button type="button" class="button button-quiet" id="auth-cancel">Batal</button></div>
     </form>
+  </dialog>
+  <dialog class="pic-profile-dialog" id="pic-profile-dialog" aria-labelledby="pic-profile-name">
+    <button type="button" class="dialog-close pic-profile-close" id="pic-profile-close" aria-label="Tutup foto profil">×</button>
+    <img id="pic-profile-image" alt="Foto profil" />
+    <strong id="pic-profile-name"></strong>
   </dialog>
   <dialog class="confirm-dialog" id="confirm-dialog" aria-labelledby="confirm-title">
     <div class="confirm-content"><span class="confirm-icon" id="confirm-icon">!</span><div><h2 id="confirm-title">Konfirmasi</h2><p id="confirm-message"></p></div></div>
