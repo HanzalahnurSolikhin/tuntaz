@@ -32,7 +32,7 @@
       <div class="side-help">
         <span class="help-icon">✦</span>
         <strong>Data tetap milikmu</strong>
-        <p>Perubahan tersimpan di browser ini. Pindahkan antarperangkat lewat file Excel.</p>
+        <p>Masuk dengan email anggota agar task tersimpan bersama dan terbarui realtime.</p>
       </div>
       <div class="side-footer"><span class="avatar avatar-navy">HZ</span><span><strong>Workspace Hanz</strong><small>Project manager</small></span><span class="footer-dots">···</span></div>
     </aside>
@@ -43,6 +43,8 @@
         <div class="top-actions">
           <button class="icon-button" id="help-button" aria-label="Bantuan" title="Bantuan">?</button>
           <span class="top-date" id="today-label"></span>
+          <span class="auth-user hidden" id="auth-user"></span>
+          <button class="button button-quiet button-small auth-open" id="auth-open">Masuk</button>
           <span class="avatar avatar-blue">HZ</span>
         </div>
       </header>
@@ -87,7 +89,7 @@
           <div class="filter-controls"><label class="select-wrap"><span>Status</span><select id="status-filter" aria-label="Filter status"><option value="all">Semua status</option><option value="notStarted">Belum dimulai</option><option value="inProgress">Sedang dikerjakan</option><option value="onHold">Ditunda</option><option value="completed">Selesai</option></select></label><label class="select-wrap"><span>Prioritas</span><select id="priority-filter" aria-label="Filter prioritas"><option value="all">Semua prioritas</option><option value="high">Tinggi</option><option value="medium">Sedang</option><option value="low">Rendah</option><option value="none">Belum diatur</option></select></label></div>
         </div>
         <div class="table-scroll"><table class="task-table"><colgroup><col class="col-project"><col class="col-check"><col class="col-task"><col class="col-owner"><col class="col-state"><col class="col-due"><col class="col-progress"><col class="col-links"><col class="col-action"></colgroup><thead><tr><th>Project</th><th class="check-col"><span class="visually-hidden">Selesai</span></th><th>Task / fitur</th><th>Owner</th><th>Status &amp; prioritas</th><th>Due date</th><th class="progress-column">Progress</th><th>Tautan project</th><th class="action-col"></th></tr></thead><tbody id="task-table-body"></tbody></table><div class="task-card-groups" id="task-card-groups"></div><div class="empty-state hidden" id="empty-state"><span>⌕</span><strong>Task tidak ditemukan</strong><p>Coba ubah kata pencarian atau filter.</p><button class="button button-quiet button-small" id="reset-filters">Reset filter</button></div></div>
-        <div class="table-footer"><span id="table-count">Menampilkan 17 task</span><span class="table-footer-note"><span class="footer-swatch"></span> Data tersimpan otomatis di browser ini</span></div>
+        <div class="table-footer"><span id="table-count">Menampilkan 17 task</span><span class="table-footer-note"><span class="footer-swatch"></span><span id="sync-state">Masuk untuk menyinkronkan task</span></span></div>
       </section>
 
       <section class="panel priority-panel" id="priority-board">
@@ -96,7 +98,7 @@
         <details class="completed-board"><summary id="completed-board-summary">Selesai</summary><div class="completed-board-cards" id="completed-board-cards"></div></details>
         <div class="legend-panel"><div class="legend-title"><span class="legend-bulb">✦</span><strong>LEGEND</strong></div><div class="legend-group"><span class="legend-caption">PRIORITAS</span><span class="legend-item"><i class="legend-dot dot-high"></i>Tinggi</span><span class="legend-item"><i class="legend-dot dot-medium"></i>Sedang</span><span class="legend-item"><i class="legend-dot dot-low"></i>Rendah</span><span class="legend-item"><i class="legend-dot dot-unassigned"></i>Belum diatur</span></div><div class="legend-group"><span class="legend-caption">STATUS</span><span class="legend-item"><i class="legend-dot dot-todo"></i>Belum dimulai</span><span class="legend-item"><i class="legend-dot dot-progress"></i>Sedang dikerjakan</span><span class="legend-item"><i class="legend-dot dot-hold"></i>Ditunda</span><span class="legend-item"><i class="legend-dot dot-done"></i>Selesai</span><span class="legend-item"><i class="legend-dot dot-overdue"></i>Lewat tenggat</span></div></div>
       </section>
-      <footer class="app-footer"><span>Tuntaz</span><span>Data tersimpan di browser ini · Ekspor Excel untuk cadangan</span><a href="#top">Kembali ke atas ↑</a></footer>
+      <footer class="app-footer"><span>Tuntaz</span><span>Task anggota tersinkron realtime · Ekspor Excel untuk cadangan</span><a href="#top">Kembali ke atas ↑</a></footer>
     </main>
   </div>
 
@@ -116,6 +118,16 @@
     </form>
   </dialog>
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <dialog class="auth-dialog" id="auth-dialog" aria-labelledby="auth-title">
+    <form id="auth-form">
+      <div class="dialog-heading"><div><p class="eyebrow">AKSES WORKSPACE</p><h2 id="auth-title">Masuk ke Tuntaz</h2></div><button type="button" class="dialog-close" id="auth-close" aria-label="Tutup">×</button></div>
+      <p class="auth-copy">Masukkan email anggota. Tautan masuk sekali pakai akan dikirim ke inbox.</p>
+      <label class="field-label">Email<input id="auth-email" type="email" autocomplete="email" required placeholder="nama@email.com"></label>
+      <div class="auth-message" id="auth-message" role="status" aria-live="polite"></div>
+      <div class="dialog-actions"><button type="button" class="button button-quiet" id="auth-cancel">Batal</button><button type="submit" class="button button-primary" id="auth-submit">Kirim tautan masuk</button></div>
+    </form>
+  </dialog>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script>
   <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js" defer></script>
   <script src="app.js" defer></script>
 </body>

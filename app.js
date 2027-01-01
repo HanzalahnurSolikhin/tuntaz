@@ -1,5 +1,8 @@
 const STORE_KEY = "tuntaz.tasks.v1";
 const LEGACY_STORE_KEY = "ruangtugas.tasks.v1";
+const SUPABASE_URL = "https://hwwouauwoguoxsjfybnl.supabase.co";
+const SUPABASE_PUBLISHABLE_KEY = "sb_publishable__Yg2SwedFyF5yAcq8T8v2A_tiVo0ITC";
+const supabaseClient = window.supabase?.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
 const STATUS = {
   notStarted: { label: "Belum dimulai", className: "status-notStarted", color: "#98a1b2" },
   inProgress: { label: "Sedang dikerjakan", className: "status-progress", color: "#3d78de" },
@@ -48,9 +51,14 @@ const SEED_TASKS = [
 
 let tasks = loadTasks();
 let selectedProject = "all";
-let selectedDate = dateKey(new Date());
-let visibleMonth = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
 let toastTimer;
+let cloudUser = null;
+let cloudAllowed = false;
+let cloudSnapshot = [];
+let cloudQueue = Promise.resolve();
+let cloudChannel = null;
+let cloudAuthReady = false;
+let cloudHydrationPromise = null;
 const $ = (selector) => document.querySelector(selector);
 const $$ = (selector) => [...document.querySelectorAll(selector)];
 
@@ -68,6 +76,126 @@ function loadTasks() {
 function saveTasks() {
   localStorage.setItem(STORE_KEY, JSON.stringify(tasks));
   renderAll();
+  if (cloudUser && cloudAllowed) queueCloudSync();
+}
+function requireLogin() {
+  if (!supabaseClient) { showToast("Supabase belum termuat. Periksa koneksi internet."); return false; }
+  if (!cloudUser || !cloudAllowed) { openAuthDialog(); return false; }
+  return true;
+}
+function renderAuthState(message = "") {
+  const button = $("#auth-open");
+  const userLabel = $("#auth-user");
+  button.textContent = cloudUser ? "Keluar" : "Masuk";
+  button.title = cloudUser ? "Keluar dari workspace" : "Masuk dengan email anggota";
+  userLabel.textContent = cloudUser?.email || "";
+  userLabel.classList.toggle("hidden", !cloudUser);
+  $("#auth-message").textContent = message;
+  $("#auth-message").classList.toggle("error", Boolean(message && /belum diizinkan|gagal|error/i.test(message)));
+  $("#sync-state").textContent = message || (cloudAllowed ? "Tersinkron dengan Supabase" : "Masuk untuk menyinkronkan task");
+  $("#add-task-button").disabled = !cloudUser || !cloudAllowed;
+  $("#add-task-button-2").disabled = !cloudUser || !cloudAllowed;
+  $("#board-add-button").disabled = !cloudUser || !cloudAllowed;
+}
+function openAuthDialog(message = "") {
+  renderAuthState(message);
+  if (!$("#auth-dialog").open) $("#auth-dialog").showModal();
+  if (cloudUser && !cloudAllowed) $("#auth-email").value = cloudUser.email || "";
+}
+async function sendLoginLink(event) {
+  event.preventDefault();
+  const email = $("#auth-email").value.trim().toLowerCase();
+  const submit = $("#auth-submit");
+  submit.disabled = true;
+  renderAuthState("Mengirim tautan masuk…");
+  const { error } = await supabaseClient.auth.signInWithOtp({ email, options: { emailRedirectTo: window.location.origin + window.location.pathname } });
+  submit.disabled = false;
+  renderAuthState(error ? `Gagal mengirim tautan: ${error.message}` : "Tautan masuk sudah dikirim. Buka email ini di perangkat yang sama untuk melanjutkan.");
+}
+async function hydrateCloudTasks() {
+  if (!cloudUser) return;
+  if (cloudHydrationPromise) return cloudHydrationPromise;
+  cloudHydrationPromise = hydrateCloudTasksNow();
+  try { await cloudHydrationPromise; } finally { cloudHydrationPromise = null; }
+}
+async function hydrateCloudTasksNow() {
+  if (!cloudUser) return;
+  cloudAllowed = false;
+  renderAuthState("Memeriksa akses anggota…");
+  const membership = await supabaseClient.rpc("is_tuntaz_member");
+  if (membership.error) {
+    renderAuthState("Database Tuntaz belum disiapkan. Jalankan supabase/schema.sql di SQL Editor.");
+    return;
+  }
+  if (membership.data !== true) {
+    renderAuthState("Email ini belum diizinkan mengakses workspace Tuntaz.");
+    return;
+  }
+  const { data, error } = await supabaseClient.from("tuntaz_tasks").select("id,payload").order("updated_at", { ascending: true });
+  if (error) { renderAuthState(`Gagal memuat task: ${error.message}`); return; }
+  cloudAllowed = true;
+  if (data.length) {
+    tasks = data.map((row) => ({ ...row.payload, id: row.id }));
+    cloudSnapshot = structuredClone(tasks);
+    localStorage.setItem(STORE_KEY, JSON.stringify(tasks));
+    renderAll();
+  } else {
+    cloudSnapshot = [];
+    queueCloudSync();
+  }
+  renderAuthState("Tersambung · perubahan tersinkron realtime");
+  if (cloudChannel) await supabaseClient.removeChannel(cloudChannel);
+  cloudChannel = supabaseClient.channel("tuntaz-shared-tasks").on("postgres_changes", { event: "*", schema: "public", table: "tuntaz_tasks" }, applyCloudChange).subscribe((status) => {
+    if (status === "SUBSCRIBED") renderAuthState("Tersambung · perubahan tersinkron realtime");
+  });
+  $("#auth-dialog").close();
+}
+function applyCloudChange(change) {
+  if (!cloudAllowed) return;
+  if (change.eventType === "DELETE") tasks = tasks.filter((task) => task.id !== change.old.id);
+  else {
+    const task = { ...change.new.payload, id: change.new.id };
+    const index = tasks.findIndex((item) => item.id === task.id);
+    if (index < 0) tasks.push(task); else tasks[index] = task;
+  }
+  cloudSnapshot = structuredClone(tasks);
+  localStorage.setItem(STORE_KEY, JSON.stringify(tasks));
+  renderAll();
+}
+function queueCloudSync() {
+  cloudQueue = cloudQueue.then(async () => {
+    if (!cloudAllowed) return;
+    const desired = structuredClone(tasks);
+    const prior = new Map(cloudSnapshot.map((task) => [task.id, task]));
+    const next = new Map(desired.map((task) => [task.id, task]));
+    const changed = desired.filter((task) => JSON.stringify(prior.get(task.id)) !== JSON.stringify(task));
+    const removed = [...prior.keys()].filter((id) => !next.has(id));
+    if (changed.length) {
+      const { error } = await supabaseClient.from("tuntaz_tasks").upsert(changed.map((task) => ({ id: task.id, payload: task, updated_at: new Date().toISOString() })));
+      if (error) throw error;
+    }
+    if (removed.length) {
+      const { error } = await supabaseClient.from("tuntaz_tasks").delete().in("id", removed);
+      if (error) throw error;
+    }
+    cloudSnapshot = desired;
+  }).catch((error) => showToast(`Perubahan tersimpan di perangkat ini, sinkron gagal: ${error.message}`));
+}
+async function initializeSupabase() {
+  if (!supabaseClient) { renderAuthState("Supabase tidak termuat. Login dan sinkronisasi belum tersedia."); return; }
+  supabaseClient.auth.onAuthStateChange((_event, session) => {
+    cloudUser = session?.user || null;
+    cloudAllowed = false;
+    renderAuthState();
+    if (cloudUser) queueMicrotask(() => hydrateCloudTasks());
+    else if (cloudChannel) { supabaseClient.removeChannel(cloudChannel); cloudChannel = null; }
+  });
+  const { data, error } = await supabaseClient.auth.getSession();
+  cloudAuthReady = true;
+  if (error) renderAuthState(`Gagal memeriksa sesi: ${error.message}`);
+  cloudUser = data.session?.user || null;
+  renderAuthState();
+  if (cloudUser) await hydrateCloudTasks();
 }
 function dateKey(date) {
   const year = date.getFullYear();
@@ -278,30 +406,6 @@ function renderBoardCard(task) {
   const progress = taskProgress(task);
   return `<article class="board-card ${priorityClass} ${task.status === "completed" ? "completed" : ""}" data-id="${escapeHtml(task.id)}"><strong class="board-card-title" title="${escapeHtml(task.title)}">${escapeHtml(task.title)}</strong><span class="board-card-project">${escapeHtml(task.project || "Tanpa project")}</span><div class="board-card-meta"><span class="board-card-date">${task.dueDate ? `◷ ${escapeHtml(displayDate(task.dueDate, { day: "numeric", month: "short" }))}` : "Tanpa tenggat"}</span><i class="board-card-owner" title="${escapeHtml(task.owner || "Owner belum diatur")}">${escapeHtml(initials(task.owner))}</i></div><div class="board-card-progress"><span class="progress-track"><span class="progress-fill ${task.status === "completed" ? "done" : ""}" style="width:${progress}%"></span></span><span>${progress}%</span></div></article>`;
 }
-function renderCalendar() {
-  $("#calendar-month").textContent = new Intl.DateTimeFormat("id-ID", { month: "long", year: "numeric" }).format(visibleMonth);
-  const year = visibleMonth.getFullYear();
-  const month = visibleMonth.getMonth();
-  const firstDay = new Date(year, month, 1);
-  const offset = (firstDay.getDay() + 6) % 7;
-  const start = new Date(year, month, 1 - offset);
-  const weekdays = ["SEN", "SEL", "RAB", "KAM", "JUM", "SAB", "MIN"];
-  let html = weekdays.map((day) => `<div class="weekday" role="columnheader">${day}</div>`).join("");
-  const today = dateKey(new Date());
-  for (let index = 0; index < 42; index += 1) {
-    const date = new Date(start.getFullYear(), start.getMonth(), start.getDate() + index);
-    const key = dateKey(date);
-    const inMonth = date.getMonth() === month;
-    const hasTask = tasks.some((task) => task.dueDate === key);
-    const classes = ["calendar-day", inMonth ? "" : "muted", key === today ? "today" : "", key === selectedDate ? "selected" : "", hasTask ? "has-task" : ""].filter(Boolean).join(" ");
-    html += `<button class="${classes}" role="gridcell" aria-label="${escapeHtml(displayDate(key, { weekday: "long", day: "numeric", month: "long", year: "numeric" }))}" aria-pressed="${key === selectedDate}" data-date="${key}">${date.getDate()}</button>`;
-  }
-  $("#calendar-grid").innerHTML = html;
-  $("#calendar-selected-label").textContent = displayDate(selectedDate, { weekday: "long", day: "numeric", month: "long", year: "numeric" });
-  const due = tasks.filter((task) => task.dueDate === selectedDate);
-  $("#calendar-events").innerHTML = due.length ? due.slice(0, 3).map((task) => `<div class="calendar-event">${escapeHtml(task.title)}</div>`).join("") : `<div class="calendar-empty">Tidak ada task dengan tenggat pada tanggal ini</div>`;
-  $$(".calendar-day").forEach((button) => button.addEventListener("click", () => { selectedDate = button.dataset.date; if (new Date(`${selectedDate}T12:00:00`).getMonth() !== visibleMonth.getMonth()) visibleMonth = new Date(Number(selectedDate.slice(0, 4)), Number(selectedDate.slice(5, 7)) - 1, 1); renderCalendar(); }));
-}
 function showToast(message) {
   const toast = $("#toast");
   toast.textContent = message;
@@ -310,6 +414,7 @@ function showToast(message) {
   toastTimer = setTimeout(() => toast.classList.remove("show"), 2600);
 }
 function toggleCompleted(id) {
+  if (!requireLogin()) { renderAll(); return; }
   const task = tasks.find((item) => item.id === id);
   if (!task) return;
   if (task.status === "completed") {
@@ -327,6 +432,7 @@ function toggleCompleted(id) {
   showToast(task.status === "completed" ? "Task ditandai selesai." : "Task dibuka kembali.");
 }
 function openTaskDialog(id = "") {
+  if (!requireLogin()) return;
   const task = tasks.find((item) => item.id === id);
   $("#task-form").reset();
   $("#task-id").value = task?.id || "";
@@ -350,6 +456,7 @@ function openTaskDialog(id = "") {
 }
 function saveTaskFromForm(event) {
   event.preventDefault();
+  if (!requireLogin()) return;
   const id = $("#task-id").value;
   const status = $("#task-status").value;
   const progressText = $("#task-progress").value;
@@ -385,6 +492,7 @@ function saveTaskFromForm(event) {
   showToast(id ? "Task berhasil diperbarui." : "Task baru berhasil ditambahkan.");
 }
 function deleteCurrentTask() {
+  if (!requireLogin()) return;
   const id = $("#task-id").value;
   const task = tasks.find((item) => item.id === id);
   if (!task || !window.confirm(`Hapus task “${task.title}”?`)) return;
@@ -411,6 +519,7 @@ function parseImportDate(value) {
   return Number.isNaN(parsed.getTime()) ? "" : dateKey(parsed);
 }
 function importWorkbook(file) {
+  if (!requireLogin()) { $("#excel-file").value = ""; return; }
   if (!window.XLSX) {
     showToast("Fitur Excel belum siap. Periksa koneksi internet, lalu coba lagi.");
     return;
@@ -513,12 +622,21 @@ function exportWorkbook() {
   const sheet = XLSX.utils.aoa_to_sheet([headers, ...rows]);
   sheet["!cols"] = [{ wch: 24 }, { wch: 34 }, { wch: 70 }, { wch: 18 }, { wch: 16 }, { wch: 23 }, { wch: 14 }, { wch: 16 }, { wch: 16 }, { wch: 42 }, { wch: 34 }, { wch: 36 }];
   XLSX.utils.book_append_sheet(workbook, sheet, "Task Tracker");
-  const guide = XLSX.utils.aoa_to_sheet([["Tuntaz"], ["Progress disimpan dalam localStorage browser. Gunakan Impor Excel dan Ekspor Excel untuk bertukar file."], ["Status", "Priority", "Progress %", "Due Date"], ["Belum dimulai / Sedang dikerjakan / Ditunda / Selesai", "Tinggi / Sedang / Rendah", "0% sampai 100%", "YYYY-MM-DD"]]);
+  const guide = XLSX.utils.aoa_to_sheet([["Tuntaz"], ["Task dibagikan melalui workspace Supabase. Impor dan ekspor Excel digunakan untuk bertukar salinan file."], ["Status", "Priority", "Progress %", "Due Date"], ["Belum dimulai / Sedang dikerjakan / Ditunda / Selesai", "Tinggi / Sedang / Rendah", "0% sampai 100%", "YYYY-MM-DD"]]);
   XLSX.utils.book_append_sheet(workbook, guide, "Panduan");
   XLSX.writeFile(workbook, `Tuntaz-${dateKey(new Date())}.xlsx`);
   showToast("File Excel berhasil disiapkan.");
 }
 function wireEvents() {
+  $("#auth-open").addEventListener("click", async () => {
+    if (cloudUser) {
+      await supabaseClient.auth.signOut();
+      cloudUser = null; cloudAllowed = false; cloudSnapshot = []; renderAuthState("Kamu sudah keluar dari workspace.");
+    } else openAuthDialog();
+  });
+  $("#auth-form").addEventListener("submit", sendLoginLink);
+  $("#auth-close").addEventListener("click", () => $("#auth-dialog").close());
+  $("#auth-cancel").addEventListener("click", () => $("#auth-dialog").close());
   $("#add-task-button").addEventListener("click", () => openTaskDialog());
   $("#add-task-button-2").addEventListener("click", () => openTaskDialog());
   $("#board-add-button").addEventListener("click", () => openTaskDialog());
@@ -546,3 +664,5 @@ function wireEvents() {
 }
 wireEvents();
 renderAll();
+renderAuthState();
+initializeSupabase();
