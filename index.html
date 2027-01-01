@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#101b39">
+  <meta name="description" content="RuangTugas — task tracker, priority board, dan kalender proyek yang mudah dipakai.">
+  <title>RuangTugas — Project tracker</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar">
+      <a class="brand" href="#top" aria-label="RuangTugas beranda">
+        <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8 5.5h11a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V8.5l4-3Z"/><path d="M8 5.5v3H4m4 5 2 2 4-4m-6 7h7"/></svg></span>
+        <span><strong>RuangTugas</strong><small>PROJECT TRACKER</small></span>
+      </a>
+      <div class="side-label">MENU UTAMA</div>
+      <nav class="primary-nav" aria-label="Menu utama">
+        <a class="nav-item active" href="#overview"><span class="nav-icon">◫</span> Ringkasan</a>
+        <a class="nav-item" href="#task-tracker"><span class="nav-icon">☷</span> Task tracker <span class="nav-count" id="nav-task-count">17</span></a>
+        <a class="nav-item" href="#priority-board"><span class="nav-icon">▦</span> Priority board</a>
+        <a class="nav-item" href="#calendar"><span class="nav-icon">▣</span> Kalender</a>
+      </nav>
+      <div class="side-divider"></div>
+      <div class="side-label">PROYEK</div>
+      <div class="project-list" id="project-list"></div>
+      <div class="sidebar-spacer"></div>
+      <div class="side-help">
+        <span class="help-icon">✦</span>
+        <strong>Data tetap milikmu</strong>
+        <p>Perubahan tersimpan di browser ini. Pindahkan antarperangkat lewat file Excel.</p>
+      </div>
+      <div class="side-footer"><span class="avatar avatar-navy">HZ</span><span><strong>Workspace Hanz</strong><small>Project manager</small></span><span class="footer-dots">···</span></div>
+    </aside>
+
+    <main class="main-content" id="top">
+      <header class="topbar">
+        <div class="breadcrumbs"><span>Workspace</span><span class="crumb-chevron">/</span><strong>RuangTugas</strong></div>
+        <div class="top-actions">
+          <button class="icon-button" id="help-button" aria-label="Bantuan" title="Bantuan">?</button>
+          <span class="top-date" id="today-label"></span>
+          <span class="avatar avatar-blue">HZ</span>
+        </div>
+      </header>
+
+      <section class="page-heading" id="overview">
+        <div>
+          <p class="eyebrow">DASHBOARD PROYEK</p>
+          <h1>Hai, Hanz <span class="wave">✦</span></h1>
+          <p class="heading-copy">Lihat progres kerja dan tentukan langkah berikutnya.</p>
+        </div>
+        <div class="heading-actions">
+          <button class="button button-quiet" id="import-button"><span class="button-icon">↥</span> Impor Excel</button>
+          <button class="button button-quiet" id="export-button"><span class="button-icon">↧</span> Ekspor Excel</button>
+          <button class="button button-primary" id="add-task-button"><span class="button-icon">＋</span> Tambah task</button>
+          <input class="visually-hidden" type="file" id="excel-file" accept=".xlsx,.xls,.csv">
+        </div>
+      </section>
+
+      <section class="metric-grid" aria-label="Ringkasan tugas">
+        <article class="metric-card metric-total"><div class="metric-top"><span class="metric-icon">☷</span><span class="metric-kicker">SEMUA TASK</span><span class="metric-trend">↗</span></div><div class="metric-value" id="metric-total">17</div><div class="metric-bottom"><span>Total tugas aktif</span><span class="metric-mini" id="metric-total-mini">di 6 proyek</span></div></article>
+        <article class="metric-card metric-done"><div class="metric-top"><span class="metric-icon">✓</span><span class="metric-kicker">SELESAI</span><span class="metric-trend">●</span></div><div class="metric-value" id="metric-done">13</div><div class="metric-bottom"><span id="metric-done-copy">76% dari seluruh task</span><span class="metric-mini">Tuntas</span></div><div class="metric-track"><span id="metric-done-bar"></span></div></article>
+        <article class="metric-card metric-progress"><div class="metric-top"><span class="metric-icon">◴</span><span class="metric-kicker">SEDANG DIKERJAKAN</span><span class="metric-trend">↗</span></div><div class="metric-value" id="metric-progress">3</div><div class="metric-bottom"><span>Task berjalan</span><span class="metric-mini">Aktif</span></div></article>
+        <article class="metric-card metric-hold"><div class="metric-top"><span class="metric-icon">Ⅱ</span><span class="metric-kicker">DITUNDA</span><span class="metric-trend">Ⅱ</span></div><div class="metric-value" id="metric-hold">0</div><div class="metric-bottom"><span>Perlu dilanjutkan</span><span class="metric-mini">On hold</span></div></article>
+        <article class="metric-card metric-overdue"><div class="metric-top"><span class="metric-icon">!</span><span class="metric-kicker">LEWAT TENGGAT</span><span class="metric-trend">!</span></div><div class="metric-value" id="metric-overdue">0</div><div class="metric-bottom"><span>Tenggat terlewati</span><span class="metric-mini">Perlu cek</span></div></article>
+      </section>
+
+      <section class="overview-grid">
+        <article class="panel calendar-panel" id="calendar">
+          <div class="panel-heading"><div><p class="eyebrow">JADWAL</p><h2>Kalender</h2></div><div class="calendar-controls"><button class="calendar-arrow" id="calendar-prev" aria-label="Bulan sebelumnya">‹</button><button class="calendar-arrow" id="calendar-next" aria-label="Bulan berikutnya">›</button></div></div>
+          <div class="calendar-month-line"><strong id="calendar-month"></strong><button class="today-link" id="calendar-today">Hari ini</button></div>
+          <div class="calendar-grid" id="calendar-grid" role="grid" aria-label="Kalender bulanan"></div>
+          <div class="calendar-selected"><span class="calendar-dot"></span><span id="calendar-selected-label"></span></div>
+          <div class="calendar-events" id="calendar-events"></div>
+        </article>
+        <article class="panel status-panel">
+          <div class="panel-heading"><div><p class="eyebrow">GAMBARAN KERJA</p><h2>Progres tugas</h2></div><span class="soft-pill" id="progress-summary">0% selesai</span></div>
+          <div class="status-overview">
+            <div class="donut-wrap"><div class="status-donut" id="status-donut"><div><strong id="donut-total">17</strong><small>TASK</small></div></div></div>
+            <div class="status-legend" id="status-legend"></div>
+          </div>
+          <div class="project-progress-list" id="project-progress-list"></div>
+        </article>
+      </section>
+
+      <section class="panel task-panel" id="task-tracker">
+        <div class="panel-heading task-panel-heading"><div><p class="eyebrow">RAPIKAN PEKERJAAN</p><h2>Task tracker</h2><p class="panel-subtitle">Task selesai otomatis diredupkan dan dicoret.</p></div><button class="button button-primary button-small" id="add-task-button-2"><span class="button-icon">＋</span> Task baru</button></div>
+        <div class="table-toolbar">
+          <label class="search-box"><span>⌕</span><input id="task-search" type="search" placeholder="Cari task, project, atau owner…" aria-label="Cari task"></label>
+          <div class="filter-controls"><label class="select-wrap"><span>Status</span><select id="status-filter" aria-label="Filter status"><option value="all">Semua status</option><option value="notStarted">Belum dimulai</option><option value="inProgress">Sedang dikerjakan</option><option value="onHold">Ditunda</option><option value="completed">Selesai</option></select></label><label class="select-wrap"><span>Prioritas</span><select id="priority-filter" aria-label="Filter prioritas"><option value="all">Semua prioritas</option><option value="high">Tinggi</option><option value="medium">Sedang</option><option value="low">Rendah</option><option value="none">Belum diatur</option></select></label></div>
+        </div>
+        <div class="table-scroll"><table class="task-table"><thead><tr><th class="check-col"><span class="visually-hidden">Selesai</span></th><th>Task</th><th>Project</th><th>Owner</th><th>Prioritas</th><th>Status</th><th>Due date</th><th class="progress-column">Progress</th><th>Tautan</th><th class="action-col"></th></tr></thead><tbody id="task-table-body"></tbody></table><div class="empty-state hidden" id="empty-state"><span>⌕</span><strong>Task tidak ditemukan</strong><p>Coba ubah kata pencarian atau filter.</p></div></div>
+        <div class="table-footer"><span id="table-count">Menampilkan 17 task</span><span class="table-footer-note"><span class="footer-swatch"></span> Data tersimpan otomatis di browser ini</span></div>
+      </section>
+
+      <section class="panel priority-panel" id="priority-board">
+        <div class="panel-heading board-heading"><div><p class="eyebrow">ATUR LANGKAH SELANJUTNYA</p><h2>Priority board</h2><p class="panel-subtitle">Kelompokkan task supaya fokus kerja lebih jelas.</p></div><div class="board-heading-right"><span class="board-total" id="board-total">17 task</span><button class="button button-quiet button-small" id="board-add-button">＋ Tambah task</button></div></div>
+        <div class="priority-board" id="priority-board-columns"></div>
+        <div class="legend-panel"><div class="legend-title"><span class="legend-bulb">✦</span><strong>LEGEND</strong></div><div class="legend-group"><span class="legend-caption">PRIORITAS</span><span class="legend-item"><i class="legend-dot dot-high"></i>Tinggi</span><span class="legend-item"><i class="legend-dot dot-medium"></i>Sedang</span><span class="legend-item"><i class="legend-dot dot-low"></i>Rendah</span><span class="legend-item"><i class="legend-dot dot-unassigned"></i>Belum diatur</span></div><div class="legend-group"><span class="legend-caption">STATUS</span><span class="legend-item"><i class="legend-dot dot-todo"></i>Belum dimulai</span><span class="legend-item"><i class="legend-dot dot-progress"></i>Sedang dikerjakan</span><span class="legend-item"><i class="legend-dot dot-hold"></i>Ditunda</span><span class="legend-item"><i class="legend-dot dot-done"></i>Selesai</span><span class="legend-item"><i class="legend-dot dot-overdue"></i>Lewat tenggat</span></div></div>
+      </section>
+      <footer class="app-footer"><span>RuangTugas</span><span>Data kamu tersimpan di browser ini. Ekspor Excel untuk membuat cadangan.</span><a href="#top">Kembali ke atas ↑</a></footer>
+    </main>
+  </div>
+
+  <dialog class="task-dialog" id="task-dialog" aria-labelledby="dialog-title">
+    <form id="task-form" method="dialog">
+      <div class="dialog-heading"><div><p class="eyebrow">DETAIL TASK</p><h2 id="dialog-title">Tambah task baru</h2></div><button type="button" class="dialog-close" id="dialog-close" aria-label="Tutup">×</button></div>
+      <input type="hidden" id="task-id">
+      <label class="field-label">Nama task <span>*</span><input id="task-title" name="title" required maxlength="120" placeholder="Contoh: Rapikan halaman dashboard"></label>
+      <label class="field-label">Deskripsi<input id="task-description" name="description" maxlength="500" placeholder="Apa yang perlu dikerjakan?"></label>
+      <div class="form-row"><label class="field-label">Project<input id="task-project" name="project" list="project-options" placeholder="Nama project"></label><datalist id="project-options"></datalist><label class="field-label">Owner<input id="task-owner" name="owner" placeholder="Nama penanggung jawab"></label></div>
+      <div class="form-row"><label class="field-label">Prioritas<select id="task-priority" name="priority"><option value="">Belum diatur</option><option value="high">Tinggi</option><option value="medium" selected>Sedang</option><option value="low">Rendah</option></select></label><label class="field-label">Status<select id="task-status" name="status"><option value="notStarted">Belum dimulai</option><option value="inProgress">Sedang dikerjakan</option><option value="onHold">Ditunda</option><option value="completed">Selesai</option></select></label></div>
+      <div class="form-row"><label class="field-label">Progress <span class="field-hint">0–100%</span><div class="progress-input-wrap"><input id="task-progress" name="progress" type="number" min="0" max="100" step="1" placeholder="—"><span>%</span></div></label><label class="field-label">Due date<input id="task-due-date" name="dueDate" type="date"></label></div>
+      <div class="form-row"><label class="field-label">GitHub utama project<input id="task-github-url" name="githubUrl" type="url" placeholder="https://github.com/owner/repo"></label><label class="field-label">Link PRD<input id="task-prd-url" name="prdUrl" type="url" placeholder="https://..."></label></div>
+      <label class="field-label">Dokumen pendukung<input id="task-docs-url" name="docsUrl" type="url" placeholder="https://..."></label>
+      <div class="dialog-actions"><button type="button" class="button button-quiet" id="cancel-task">Batal</button><button type="button" class="button button-danger hidden" id="delete-task">Hapus task</button><button type="submit" class="button button-primary">Simpan task</button></div>
+    </form>
+  </dialog>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js" defer></script>
+  <script src="app.js" defer></script>
+</body>
+</html>
