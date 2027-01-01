@@ -127,7 +127,6 @@ function renderAll() {
   renderProjectProgress();
   renderTaskTable();
   renderBoard();
-  renderCalendar();
 }
 function renderHeader() {
   $("#today-label").textContent = new Intl.DateTimeFormat("id-ID", { weekday: "short", day: "numeric", month: "short", year: "numeric" }).format(new Date());
@@ -152,14 +151,14 @@ function renderMetrics() {
   $("#metric-done-copy").textContent = `${percent}% dari seluruh task`;
   $("#metric-done-bar").style.width = `${percent}%`;
   $("#table-count").textContent = `Menampilkan ${filteredTasks().length} dari ${total} task`;
-  $("#board-total").textContent = `${total} task`;
+  $("#board-total").textContent = `${total - completed} aktif · ${completed} selesai`;
 }
 function renderProjects() {
   const projects = [...new Set(tasks.map((task) => task.project).filter(Boolean))].sort((a, b) => a.localeCompare(b));
   const counts = new Map(projects.map((project) => [project, tasks.filter((task) => task.project === project).length]));
   const colors = ["#6d8fea", "#dd8c51", "#36a580", "#a276ce", "#d45b73", "#55a4af", "#c69b3c"];
   $("#project-list").innerHTML = projects.map((project, index) => `<button class="project-item" data-project="${escapeHtml(project)}"><i class="project-dot" style="background:${colors[index % colors.length]}"></i><span>${escapeHtml(project)}</span><small class="project-count">${counts.get(project)}</small></button>`).join("");
-  $("#project-list").innerHTML = `<div class="project-list-label">Semua proyek</div><button class="project-item ${selectedProject === "all" ? "project-selected" : ""}" data-project="all"><i class="project-dot" style="background:#a7b1c9"></i><span>Semua proyek</span><small class="project-count">${tasks.length}</small></button><div class="project-list-label project-web-label">Semua web</div>` + $("#project-list").innerHTML;
+  $("#project-list").innerHTML = `<div class="project-list-label">FILTER</div><button class="project-item ${selectedProject === "all" ? "project-selected" : ""}" data-project="all"><i class="project-dot" style="background:#a7b1c9"></i><span>Semua proyek</span><small class="project-count">${tasks.length}</small></button><div class="project-list-label project-web-label">DAFTAR PROYEK</div>` + $("#project-list").innerHTML;
   const allButton = $("#project-list .project-item[data-project=all]");
   if (allButton) allButton.classList.toggle("project-selected", selectedProject === "all");
   $$(".project-item").forEach((button) => {
@@ -187,7 +186,7 @@ function renderStatusOverview() {
 }
 function renderProjectProgress() {
   const names = [...new Set(tasks.map((task) => task.project).filter(Boolean))];
-  $("#project-progress-list").innerHTML = names.slice(0, 5).map((project) => {
+  $("#project-progress-list").innerHTML = names.map((project) => {
     const rows = tasks.filter((task) => task.project === project);
     const known = rows.map(taskProgress).filter((value) => value !== null);
     const percent = known.length ? Math.round(known.reduce((sum, value) => sum + value, 0) / known.length) : 0;
@@ -213,18 +212,30 @@ function renderTaskTable() {
       <td class="check-col"><input class="task-check" type="checkbox" aria-label="Tandai ${escapeHtml(task.title)} selesai" ${task.status === "completed" ? "checked" : ""}></td>
       <td><div class="task-main"><span class="task-title" title="${escapeHtml(task.title)}">${escapeHtml(task.title)}</span><span class="task-description" title="${escapeHtml(task.description)}">${escapeHtml(task.description || "Tanpa deskripsi")}</span></div></td>
       <td><span class="owner-cell"><i class="owner-avatar" title="${escapeHtml(task.owner || "Owner belum diatur")}">${escapeHtml(initials(task.owner))}</i></span></td>
-      <td class="state-cell"><span class="status-pill ${status.className}">${status.label}</span><span class="priority-pill ${priority.className}" title="Prioritas: ${priority.label}">${task.priority ? priority.label : "·"}</span></td>
+      <td class="state-cell"><span class="status-pill ${status.className}">${status.label}</span>${task.priority ? `<span class="priority-pill ${priority.className}" title="Prioritas: ${priority.label}">${priority.label}</span>` : ""}</td>
       <td><span class="due-date ${overdue ? "overdue" : ""}">${task.dueDate ? escapeHtml(displayDate(task.dueDate)) : "—"}${overdue ? " !" : ""}</span></td>
       <td class="progress-cell"><div class="progress-value-line"><span class="progress-track"><span class="progress-fill ${task.status === "completed" ? "done" : progress === 0 ? "zero" : ""}" style="width:${progress}%"></span></span><span class="progress-number">${progress}%</span></div></td>
       ${index === 0 ? `<td class="resources-cell" rowspan="${rows.length}">${projectLinks}</td>` : ""}
       <td class="action-col"><button class="row-more" aria-label="Edit ${escapeHtml(task.title)}" title="Edit task">···</button></td>
     </tr>`;
   }); }).join("");
+  $("#task-card-groups").innerHTML = projectNames.map((project) => {
+    const rows = grouped.get(project).sort((a, b) => Number(a.status === "completed") - Number(b.status === "completed") || a.title.localeCompare(b.title));
+    return `<section class="task-project-group"><header class="task-project-header"><strong>${escapeHtml(project)}</strong>${renderProjectLinks(rows)}</header><div class="task-project-cards">${rows.map((task) => {
+      const status = statusOf(task); const progress = taskProgress(task); const priority = priorityOf(task);
+      return `<article class="task-mobile-card ${task.status === "completed" ? "completed" : ""}" data-id="${escapeHtml(task.id)}"><input class="task-check" type="checkbox" aria-label="Tandai ${escapeHtml(task.title)} selesai" ${task.status === "completed" ? "checked" : ""}><div class="task-mobile-main"><strong class="task-title">${escapeHtml(task.title)}</strong><span class="task-mobile-owner"><i class="owner-avatar" title="${escapeHtml(task.owner || "Owner belum diatur")}">${escapeHtml(initials(task.owner))}</i>${escapeHtml(task.owner || "Belum ada owner")}</span><div class="task-mobile-pills"><span class="status-pill ${status.className}">${status.label}</span>${task.priority ? `<span class="priority-pill ${priority.className}">${priority.label}</span>` : ""}</div><div class="task-mobile-progress"><span class="progress-track"><span class="progress-fill ${task.status === "completed" ? "done" : ""}" style="width:${progress}%"></span></span><b>${progress}%</b></div></div><button class="row-more" aria-label="Edit ${escapeHtml(task.title)}" title="Edit task">···</button></article>`;
+    }).join("")}</div></section>`;
+  }).join("");
   $("#empty-state").classList.toggle("hidden", view.length > 0);
   body.querySelectorAll(".task-row").forEach((row) => {
     row.querySelector(".task-check").addEventListener("change", () => toggleCompleted(row.dataset.id));
     row.querySelector(".row-more").addEventListener("click", () => openTaskDialog(row.dataset.id));
     row.querySelector(".task-main").addEventListener("click", () => openTaskDialog(row.dataset.id));
+  });
+  $("#task-card-groups").querySelectorAll(".task-mobile-card").forEach((card) => {
+    card.querySelector(".task-check").addEventListener("change", () => toggleCompleted(card.dataset.id));
+    card.querySelector(".row-more").addEventListener("click", () => openTaskDialog(card.dataset.id));
+    card.querySelector(".task-mobile-main").addEventListener("click", () => openTaskDialog(card.dataset.id));
   });
 }
 function renderProjectLinks(rows) {
@@ -523,15 +534,12 @@ function wireEvents() {
   $("#sidebar-toggle").addEventListener("click", () => $(".app-shell").classList.toggle("sidebar-open"));
   $("#sidebar-close").addEventListener("click", () => $(".app-shell").classList.remove("sidebar-open"));
   $$(".primary-nav .nav-item").forEach((link) => link.addEventListener("click", () => $(".app-shell").classList.remove("sidebar-open")));
-  $("#calendar-prev").addEventListener("click", () => { visibleMonth = new Date(visibleMonth.getFullYear(), visibleMonth.getMonth() - 1, 1); renderCalendar(); });
-  $("#calendar-next").addEventListener("click", () => { visibleMonth = new Date(visibleMonth.getFullYear(), visibleMonth.getMonth() + 1, 1); renderCalendar(); });
-  $("#calendar-today").addEventListener("click", () => { selectedDate = dateKey(new Date()); visibleMonth = new Date(new Date().getFullYear(), new Date().getMonth(), 1); renderCalendar(); });
   $("#import-button").addEventListener("click", () => $("#excel-file").click());
   $("#excel-file").addEventListener("change", (event) => { if (event.target.files[0]) importWorkbook(event.target.files[0]); });
   $("#export-button").addEventListener("click", exportWorkbook);
   $("#help-button").addEventListener("click", () => showToast("Gunakan task baru untuk mengatur prioritas, owner, progres, dan due date. Selesai bisa dibuka kembali lewat checkbox."));
   if ("IntersectionObserver" in window) {
-    const sections = ["overview", "task-tracker", "priority-board", "calendar"].map((id) => document.getElementById(id));
+    const sections = ["overview", "task-tracker", "priority-board"].map((id) => document.getElementById(id));
     const observer = new IntersectionObserver((entries) => { const visible = entries.filter((entry) => entry.isIntersecting).sort((a, b) => b.intersectionRatio - a.intersectionRatio)[0]; if (!visible) return; $$(".primary-nav .nav-item").forEach((link) => link.classList.toggle("active", link.getAttribute("href") === `#${visible.target.id}`)); }, { rootMargin: "-18% 0px -62% 0px", threshold: [0, .2, .5] });
     sections.forEach((section) => observer.observe(section));
   }

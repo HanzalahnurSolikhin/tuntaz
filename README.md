@@ -9,7 +9,6 @@ Task tracker untuk mengelola fitur magang Minasa Upa. Dibuat sebagai web statis 
 - Task selesai dicoret pada nama dan deskripsi, lalu bisa dibuka kembali lewat checkbox.
 - Priority board dengan empat kolom ringkas dan daftar task selesai yang bisa dilipat.
 - Link web, GitHub utama, PRD, dan dokumen pendukung per project.
-- Kalender bulanan untuk menandai tanggal due date.
 - Impor dan ekspor file Excel `.xlsx`, termasuk isi project dan link pada tiap baris.
 - Data tersimpan di `localStorage` browser yang sedang dipakai; data RuangTugas lama dimigrasikan otomatis.
 

@@ -24,7 +24,6 @@
         <a class="nav-item active" href="#overview"><span class="nav-icon">◫</span> Ringkasan</a>
         <a class="nav-item" href="#task-tracker"><span class="nav-icon">☷</span> Task tracker <span class="nav-count-wrap"><span class="nav-count" id="nav-task-count">4</span><small>aktif</small></span></a>
         <a class="nav-item" href="#priority-board"><span class="nav-icon">▦</span> Priority board</a>
-        <a class="nav-item" href="#calendar"><span class="nav-icon">▣</span> Kalender</a>
       </nav>
       <div class="side-divider"></div>
       <div class="side-label">PROYEK</div>
@@ -71,13 +70,6 @@
       </section>
 
       <section class="overview-grid">
-        <article class="panel calendar-panel" id="calendar">
-          <div class="panel-heading"><div><p class="eyebrow">JADWAL</p><h2>Kalender</h2></div><div class="calendar-controls"><button class="calendar-arrow" id="calendar-prev" aria-label="Bulan sebelumnya">‹</button><button class="calendar-arrow" id="calendar-next" aria-label="Bulan berikutnya">›</button></div></div>
-          <div class="calendar-month-line"><strong id="calendar-month"></strong><button class="today-link" id="calendar-today">Hari ini</button></div>
-          <div class="calendar-grid" id="calendar-grid" role="grid" aria-label="Kalender bulanan"></div>
-          <div class="calendar-selected"><span class="calendar-dot"></span><span id="calendar-selected-label"></span></div>
-          <div class="calendar-events" id="calendar-events"></div>
-        </article>
         <article class="panel status-panel">
           <div class="panel-heading"><div><p class="eyebrow">GAMBARAN KERJA</p><h2>Progres tugas</h2></div><span class="soft-pill" id="progress-summary">0% selesai</span></div>
           <div class="status-overview">
@@ -94,7 +86,7 @@
           <label class="search-box"><span>⌕</span><input id="task-search" type="search" placeholder="Cari task, project, atau owner…" aria-label="Cari task"></label>
           <div class="filter-controls"><label class="select-wrap"><span>Status</span><select id="status-filter" aria-label="Filter status"><option value="all">Semua status</option><option value="notStarted">Belum dimulai</option><option value="inProgress">Sedang dikerjakan</option><option value="onHold">Ditunda</option><option value="completed">Selesai</option></select></label><label class="select-wrap"><span>Prioritas</span><select id="priority-filter" aria-label="Filter prioritas"><option value="all">Semua prioritas</option><option value="high">Tinggi</option><option value="medium">Sedang</option><option value="low">Rendah</option><option value="none">Belum diatur</option></select></label></div>
         </div>
-        <div class="table-scroll"><table class="task-table"><thead><tr><th>Project</th><th class="check-col"><span class="visually-hidden">Selesai</span></th><th>Task / fitur</th><th>Owner</th><th>Status &amp; prioritas</th><th>Due date</th><th class="progress-column">Progress</th><th>Tautan project</th><th class="action-col"></th></tr></thead><tbody id="task-table-body"></tbody></table><div class="empty-state hidden" id="empty-state"><span>⌕</span><strong>Task tidak ditemukan</strong><p>Coba ubah kata pencarian atau filter.</p><button class="button button-quiet button-small" id="reset-filters">Reset filter</button></div></div>
+        <div class="table-scroll"><table class="task-table"><colgroup><col class="col-project"><col class="col-check"><col class="col-task"><col class="col-owner"><col class="col-state"><col class="col-due"><col class="col-progress"><col class="col-links"><col class="col-action"></colgroup><thead><tr><th>Project</th><th class="check-col"><span class="visually-hidden">Selesai</span></th><th>Task / fitur</th><th>Owner</th><th>Status &amp; prioritas</th><th>Due date</th><th class="progress-column">Progress</th><th>Tautan project</th><th class="action-col"></th></tr></thead><tbody id="task-table-body"></tbody></table><div class="task-card-groups" id="task-card-groups"></div><div class="empty-state hidden" id="empty-state"><span>⌕</span><strong>Task tidak ditemukan</strong><p>Coba ubah kata pencarian atau filter.</p><button class="button button-quiet button-small" id="reset-filters">Reset filter</button></div></div>
         <div class="table-footer"><span id="table-count">Menampilkan 17 task</span><span class="table-footer-note"><span class="footer-swatch"></span> Data tersimpan otomatis di browser ini</span></div>
       </section>
 
