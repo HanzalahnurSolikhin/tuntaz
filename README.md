@@ -10,7 +10,7 @@ Task tracker untuk mengelola fitur magang Minasa Upa. Dibuat sebagai web statis 
 - Priority board dengan empat kolom ringkas dan daftar task selesai yang bisa dilipat.
 - Link web, GitHub utama, PRD, dan dokumen pendukung per project.
 - Impor dan ekspor file Excel `.xlsx`, termasuk isi project dan link pada tiap baris.
-- Login memakai Google OAuth melalui Supabase; hanya email yang tercatat di allowlist database dapat membaca atau mengubah task.
+- Login memakai Google Identity Services (GIS) untuk memperoleh ID token, lalu Supabase `signInWithIdToken`; hanya email yang tercatat di allowlist database dapat membaca atau mengubah task.
 - Perubahan task disinkronkan antarsesi lewat Supabase Realtime. Data lokal lama dimigrasikan ketika akun pertama kali mengisi database kosong.
 
 ## Menjalankan lokal
@@ -21,10 +21,11 @@ Buka `index.html` di browser. Impor dan ekspor Excel memakai SheetJS dari CDN, j
 
 - Jalankan `supabase/schema.sql` di SQL Editor proyek Supabase.
 - Tambahkan email anggota lewat SQL Editor secara privat. File `supabase/private-members.sql` diabaikan Git dan tidak masuk repo.
-- Buat OAuth Client ID Google untuk web. Authorized redirect URI Google adalah `https://hwwouauwoguoxsjfybnl.supabase.co/auth/v1/callback`.
-- Di Authentication → Sign In / Providers → Google, aktifkan Google dan masukkan Client ID serta Client Secret dari Google Cloud.
+- Buat OAuth Client ID Google untuk web dan masukkan ke `GOOGLE_CLIENT_ID` di `app.js` (atau sediakan `window.TUNTAZ_GOOGLE_CLIENT_ID` sebelum app.js). Tambahkan Authorized JavaScript origin `https://tuntaz-one.vercel.app` di Google Cloud.
+- Di Authentication → Sign In / Providers → Google, aktifkan Google dan masukkan Client ID serta Client Secret dari Google Cloud. Nonce validation tetap aktif: GIS mengirim SHA-256 nonce dan Supabase memvalidasi raw nonce.
 - Di Authentication → URL Configuration, masukkan `https://tuntaz-one.vercel.app/**` sebagai Redirect URL. Sesuaikan bila domain Vercel berbeda.
 - Anggota masuk memakai akun Google; akun yang tidak ada di `tuntaz_members` tidak dapat membaca atau mengubah task.
+- PIC task dipilih dari Hanz, Gabriel, dan Fajar. Progress belum otomatis membaca GitHub; perlu URL issue/PR per task dan aturan pemetaan status sebelum otomatisasi dibuat.
 
 ## Hosting Vercel
 

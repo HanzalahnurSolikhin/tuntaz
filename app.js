@@ -2,6 +2,7 @@ const STORE_KEY = "tuntaz.tasks.v1";
 const LEGACY_STORE_KEY = "ruangtugas.tasks.v1";
 const SUPABASE_URL = "https://hwwouauwoguoxsjfybnl.supabase.co";
 const SUPABASE_PUBLISHABLE_KEY = "sb_publishable__Yg2SwedFyF5yAcq8T8v2A_tiVo0ITC";
+const GOOGLE_CLIENT_ID = window.TUNTAZ_GOOGLE_CLIENT_ID || "<GOOGLE_CLIENT_ID>";
 const supabaseClient = window.supabase?.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
 const STATUS = {
   notStarted: { label: "Belum dimulai", className: "status-notStarted", color: "#98a1b2" },
@@ -14,6 +15,12 @@ const PRIORITY = {
   medium: { label: "Sedang", className: "priority-medium", color: "#ea9823" },
   low: { label: "Rendah", className: "priority-low", color: "#179669" },
   none: { label: "Belum diatur", className: "priority-none", color: "#9aa4b6" },
+};
+const PIC_PROFILES = {
+  hanz: { name: "Hanz", initials: "HA", photo: "" },
+  gabriel: { name: "Gabriel", initials: "GA", photo: "" },
+  fajar: { name: "Fajar", initials: "FA", photo: "" },
+  gab: { name: "Gabriel", initials: "GA", photo: "" },
 };
 const SEED_TASKS = [
   ["SENIMAN", "Portal dan navigasi", "gab", "Migrasi portal dari Google Sites. Siapkan Beranda, Profil Admin TU, Bank Data, Survei, Galeri, Saran, dan halaman Admin.", "completed"],
@@ -107,15 +114,70 @@ function openAuthDialog(message = "") {
   renderAuthState(message);
   if (!$("#auth-dialog").open) $("#auth-dialog").showModal();
 }
+function getPicProfile(value = "") {
+  const key = String(value).trim().toLowerCase();
+  return PIC_PROFILES[key] || { name: value || "Belum ada PIC", initials: initials(value), photo: "" };
+}
+function renderPic(value = "", compact = false) {
+  const profile = getPicProfile(value);
+  const avatar = profile.photo
+    ? `<img class="pic-avatar" src="${escapeHtml(profile.photo)}" alt="" loading="lazy">`
+    : `<span class="pic-avatar" aria-hidden="true">${escapeHtml(profile.initials || "?")}</span>`;
+  return `<span class="pic-chip ${compact ? "pic-compact" : ""}">${avatar}<span class="pic-name">${escapeHtml(profile.name)}</span></span>`;
+}
+function createNonce() {
+  const bytes = crypto.getRandomValues(new Uint8Array(32));
+  return btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+async function hashNonce(value) {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
+  return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+function waitForGoogleIdentity() {
+  if (window.google?.accounts?.id) return Promise.resolve(window.google.accounts.id);
+  return new Promise((resolve, reject) => {
+    const script = document.querySelector('script[src="https://accounts.google.com/gsi/client"]');
+    if (!script) return reject(new Error("Script Google Identity Services tidak ditemukan."));
+    const timeout = setTimeout(() => reject(new Error("Google Identity Services gagal dimuat. Periksa koneksi lalu muat ulang halaman.")), 12000);
+    script.addEventListener("load", () => { clearTimeout(timeout); window.google?.accounts?.id ? resolve(window.google.accounts.id) : reject(new Error("Google Identity Services tidak tersedia di browser ini.")); }, { once: true });
+    script.addEventListener("error", () => { clearTimeout(timeout); reject(new Error("Script Google Identity Services gagal dimuat.")); }, { once: true });
+  });
+}
 async function signInWithGoogle() {
-  if (!supabaseClient) return;
+  if (!supabaseClient) return renderAuthState("Supabase belum termuat. Coba muat ulang halaman.");
   const button = $("#google-login");
   button.disabled = true;
-  renderAuthState("Membuka Google sign-in…");
-  const { error } = await supabaseClient.auth.signInWithOAuth({ provider: "google", options: { redirectTo: window.location.origin + window.location.pathname } });
-  if (error) {
+  try {
+    if (!GOOGLE_CLIENT_ID || GOOGLE_CLIENT_ID === "<GOOGLE_CLIENT_ID>") throw new Error("Google Client ID belum diatur di app.js.");
+    const googleId = await waitForGoogleIdentity();
+    const rawNonce = createNonce();
+    const hashed = await hashNonce(rawNonce);
+    renderAuthState("Pilih akun Google untuk masuk ke Tuntaz.");
+    googleId.initialize({
+      client_id: GOOGLE_CLIENT_ID,
+      nonce: hashed,
+      auto_select: false,
+      cancel_on_tap_outside: true,
+      callback: async ({ credential, error: googleError }) => {
+        if (!credential) {
+          button.disabled = false;
+          renderAuthState(googleError || "Login Google dibatalkan. Silakan coba lagi.");
+          return;
+        }
+        const { error } = await supabaseClient.auth.signInWithIdToken({ provider: "google", token: credential, nonce: rawNonce });
+        button.disabled = false;
+        if (error) renderAuthState(/allowlist|not authorized|member/i.test(error.message) ? "Akun Google ini belum terdaftar sebagai anggota Tuntaz." : `Login Google gagal: ${error.message}`);
+      },
+    });
+    googleId.prompt((notification) => {
+      if (notification.isNotDisplayed() || notification.isSkippedMoment()) {
+        button.disabled = false;
+        renderAuthState("Pemilih akun Google tidak tampil. Periksa izin popup/cookie browser lalu coba lagi.");
+      }
+    });
+  } catch (error) {
     button.disabled = false;
-    renderAuthState(`Google sign-in belum siap: ${error.message}. Pastikan provider Google aktif di Supabase.`);
+    renderAuthState(error.message || "Google sign-in belum siap. Periksa konfigurasi Google Client ID dan Supabase.");
   }
 }
 async function hydrateCloudTasks() {
@@ -370,7 +432,7 @@ function renderTaskTable() {
       ${index === 0 ? `<td class="project-group-cell" rowspan="${rows.length}"><span class="project-cell" title="${escapeHtml(project)}">${escapeHtml(project)}</span></td>` : ""}
       <td class="check-col"><input class="task-check" type="checkbox" aria-label="Tandai ${escapeHtml(task.title)} selesai" ${task.status === "completed" ? "checked" : ""}></td>
       <td><div class="task-main"><span class="task-title" title="${escapeHtml(task.title)}">${escapeHtml(task.title)}</span><span class="task-description" title="${escapeHtml(task.description)}">${escapeHtml(task.description || "Tanpa deskripsi")}</span></div></td>
-      <td><span class="owner-cell"><i class="owner-avatar" title="PIC: ${escapeHtml(task.owner || "Belum diatur")}">${escapeHtml(initials(task.owner))}</i></span></td>
+      <td>${renderPic(task.owner)}</td>
       <td class="state-cell"><span class="status-pill ${status.className}">${status.label}</span>${task.priority ? `<span class="priority-pill ${priority.className}" title="Prioritas: ${priority.label}">${priority.label}</span>` : ""}</td>
       <td><span class="due-date ${overdue ? "overdue" : ""}">${task.dueDate ? escapeHtml(displayDate(task.dueDate)) : "—"}${overdue ? " !" : ""}</span></td>
       <td class="progress-cell"><div class="progress-value-line"><span class="progress-track"><span class="progress-fill ${task.status === "completed" ? "done" : progress === 0 ? "zero" : ""}" style="width:${progress}%"></span></span><span class="progress-number">${progress}%</span></div></td>
@@ -382,7 +444,7 @@ function renderTaskTable() {
     const rows = grouped.get(project).sort((a, b) => Number(a.status === "completed") - Number(b.status === "completed") || a.title.localeCompare(b.title));
     return `<section class="task-project-group"><header class="task-project-header"><strong>${escapeHtml(project)}</strong>${renderProjectLinks(rows)}</header><div class="task-project-cards">${rows.map((task) => {
       const status = statusOf(task); const progress = taskProgress(task); const priority = priorityOf(task);
-      return `<article class="task-mobile-card ${task.status === "completed" ? "completed" : ""}" data-id="${escapeHtml(task.id)}"><input class="task-check" type="checkbox" aria-label="Tandai ${escapeHtml(task.title)} selesai" ${task.status === "completed" ? "checked" : ""}><div class="task-mobile-main"><strong class="task-title">${escapeHtml(task.title)}</strong><span class="task-mobile-owner"><i class="owner-avatar" title="PIC: ${escapeHtml(task.owner || "Belum diatur")}">${escapeHtml(initials(task.owner))}</i>${escapeHtml(task.owner || "Belum ada PIC")}</span><div class="task-mobile-pills"><span class="status-pill ${status.className}">${status.label}</span>${task.priority ? `<span class="priority-pill ${priority.className}">${priority.label}</span>` : ""}</div><div class="task-mobile-progress"><span class="progress-track"><span class="progress-fill ${task.status === "completed" ? "done" : ""}" style="width:${progress}%"></span></span><b>${progress}%</b></div></div><button class="row-more" aria-label="Edit ${escapeHtml(task.title)}" title="Edit task">···</button></article>`;
+      return `<article class="task-mobile-card ${task.status === "completed" ? "completed" : ""}" data-id="${escapeHtml(task.id)}"><input class="task-check" type="checkbox" aria-label="Tandai ${escapeHtml(task.title)} selesai" ${task.status === "completed" ? "checked" : ""}><div class="task-mobile-main"><strong class="task-title">${escapeHtml(task.title)}</strong>${renderPic(task.owner, true)}<div class="task-mobile-pills"><span class="status-pill ${status.className}">${status.label}</span>${task.priority ? `<span class="priority-pill ${priority.className}">${priority.label}</span>` : ""}</div><div class="task-mobile-progress"><span class="progress-track"><span class="progress-fill ${task.status === "completed" ? "done" : ""}" style="width:${progress}%"></span></span><b>${progress}%</b></div></div><button class="row-more" aria-label="Edit ${escapeHtml(task.title)}" title="Edit task">···</button></article>`;
     }).join("")}</div></section>`;
   }).join("");
   $("#empty-state").classList.toggle("hidden", view.length > 0);
@@ -435,7 +497,7 @@ function renderBoard() {
 function renderBoardCard(task) {
   const priorityClass = task.priority ? `prio-${task.priority}` : "";
   const progress = taskProgress(task);
-  return `<article class="board-card ${priorityClass} ${task.status === "completed" ? "completed" : ""}" data-id="${escapeHtml(task.id)}"><strong class="board-card-title" title="${escapeHtml(task.title)}">${escapeHtml(task.title)}</strong><span class="board-card-project">${escapeHtml(task.project || "Tanpa project")}</span><div class="board-card-meta"><span class="board-card-date">${task.dueDate ? `◷ ${escapeHtml(displayDate(task.dueDate, { day: "numeric", month: "short" }))}` : "Tanpa tenggat"}</span><i class="board-card-owner" title="PIC: ${escapeHtml(task.owner || "Belum diatur")}">${escapeHtml(initials(task.owner))}</i></div><div class="board-card-progress"><span class="progress-track"><span class="progress-fill ${task.status === "completed" ? "done" : ""}" style="width:${progress}%"></span></span><span>${progress}%</span></div></article>`;
+  return `<article class="board-card ${priorityClass} ${task.status === "completed" ? "completed" : ""}" data-id="${escapeHtml(task.id)}"><strong class="board-card-title" title="${escapeHtml(task.title)}">${escapeHtml(task.title)}</strong><span class="board-card-project">${escapeHtml(task.project || "Tanpa project")}</span><div class="board-card-meta"><span class="board-card-date">${task.dueDate ? `◷ ${escapeHtml(displayDate(task.dueDate, { day: "numeric", month: "short" }))}` : "Tanpa tenggat"}</span>${renderPic(task.owner, true)}</div><div class="board-card-progress"><span class="progress-track"><span class="progress-fill ${task.status === "completed" ? "done" : ""}" style="width:${progress}%"></span></span><span>${progress}%</span></div></article>`;
 }
 function showToast(message) {
   const toast = $("#toast");

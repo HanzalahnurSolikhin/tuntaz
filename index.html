@@ -102,7 +102,7 @@
       <input type="hidden" id="task-id">
       <label class="field-label">Nama task <span class="required-mark">*</span><input id="task-title" name="title" required maxlength="120" placeholder="Contoh: Rapikan halaman dashboard"></label>
       <label class="field-label">Deskripsi <span class="required-mark create-required">*</span><input id="task-description" name="description" maxlength="500" placeholder="Apa yang perlu dikerjakan?"></label>
-      <div class="form-row"><label class="field-label">Project <span class="required-mark create-required">*</span><input id="task-project" name="project" list="project-options" placeholder="Nama project"></label><datalist id="project-options"></datalist><label class="field-label">PIC <span class="required-mark create-required">*</span><input id="task-owner" name="owner" placeholder="Nama penanggung jawab"></label></div>
+      <div class="form-row"><label class="field-label">Project <span class="required-mark create-required">*</span><input id="task-project" name="project" list="project-options" placeholder="Nama project"></label><datalist id="project-options"></datalist><label class="field-label">PIC <span class="required-mark create-required">*</span><select id="task-owner" name="owner"><option value="">Pilih PIC</option><option value="hanz">Hanz</option><option value="gabriel">Gabriel</option><option value="fajar">Fajar</option></select></label></div>
       <div class="form-row"><label class="field-label">Prioritas <span class="required-mark create-required">*</span><select id="task-priority" name="priority"><option value="">Pilih prioritas</option><option value="high">Tinggi</option><option value="medium">Sedang</option><option value="low">Rendah</option></select></label><label class="field-label">Status <span class="required-mark create-required">*</span><select id="task-status" name="status"><option value="notStarted">Belum dimulai</option><option value="inProgress">Sedang dikerjakan</option><option value="onHold">Ditunda</option><option value="completed">Selesai</option></select></label></div>
       <div class="form-row"><label class="field-label">Progress <span class="required-mark create-required">*</span><span class="field-hint">0–100%</span><div class="progress-input-wrap"><input id="task-progress" name="progress" type="number" min="0" max="100" step="1" placeholder="—"><span>%</span></div></label><label class="field-label">Due date <span class="required-mark create-required">*</span><input id="task-due-date" name="dueDate" type="date"></label></div>
       <div class="form-row"><label class="field-label">GitHub utama project <span class="required-mark create-required">*</span><input id="task-github-url" name="githubUrl" type="url" placeholder="https://github.com/owner/repo"></label><label class="field-label">Link PRD <span class="required-mark create-required">*</span><input id="task-prd-url" name="prdUrl" type="url" placeholder="https://..."></label></div>
@@ -134,6 +134,7 @@
     </form>
   </dialog>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script>
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
   <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js" defer></script>
   <script src="app.js" defer></script>
 </body>
