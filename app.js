@@ -59,6 +59,7 @@ let cloudQueue = Promise.resolve();
 let cloudChannel = null;
 let cloudAuthReady = false;
 let cloudHydrationPromise = null;
+const requiredForNewTask = ["task-title", "task-description", "task-project", "task-owner", "task-priority", "task-status", "task-progress", "task-due-date", "task-github-url", "task-prd-url"];
 const $ = (selector) => document.querySelector(selector);
 const $$ = (selector) => [...document.querySelectorAll(selector)];
 
@@ -85,11 +86,15 @@ function requireLogin() {
 }
 function renderAuthState(message = "") {
   const button = $("#auth-open");
-  const userLabel = $("#auth-user");
   button.textContent = cloudUser ? "Keluar" : "Masuk";
   button.title = cloudUser ? "Keluar dari workspace" : "Masuk dengan Google anggota";
-  userLabel.textContent = cloudUser?.email || "";
-  userLabel.classList.toggle("hidden", !cloudUser);
+  const metadata = cloudUser?.user_metadata || {};
+  const displayName = metadata.full_name || metadata.name || cloudUser?.email?.split("@")[0] || "Hanz";
+  const profileInitials = initials(displayName) || "HZ";
+  $("#profile-name").textContent = displayName;
+  $("#sidebar-profile-name").textContent = displayName;
+  $("#profile-avatar").textContent = profileInitials;
+  $("#sidebar-profile-avatar").textContent = profileInitials;
   $("#auth-message").textContent = message;
   $("#auth-message").classList.toggle("error", Boolean(message && /belum diizinkan|gagal|error/i.test(message)));
   $("#sync-state").textContent = message || (cloudAllowed ? "Tersinkron dengan Supabase" : "Masuk untuk menyinkronkan task");
@@ -365,7 +370,7 @@ function renderTaskTable() {
       ${index === 0 ? `<td class="project-group-cell" rowspan="${rows.length}"><span class="project-cell" title="${escapeHtml(project)}">${escapeHtml(project)}</span></td>` : ""}
       <td class="check-col"><input class="task-check" type="checkbox" aria-label="Tandai ${escapeHtml(task.title)} selesai" ${task.status === "completed" ? "checked" : ""}></td>
       <td><div class="task-main"><span class="task-title" title="${escapeHtml(task.title)}">${escapeHtml(task.title)}</span><span class="task-description" title="${escapeHtml(task.description)}">${escapeHtml(task.description || "Tanpa deskripsi")}</span></div></td>
-      <td><span class="owner-cell"><i class="owner-avatar" title="${escapeHtml(task.owner || "Owner belum diatur")}">${escapeHtml(initials(task.owner))}</i></span></td>
+      <td><span class="owner-cell"><i class="owner-avatar" title="PIC: ${escapeHtml(task.owner || "Belum diatur")}">${escapeHtml(initials(task.owner))}</i></span></td>
       <td class="state-cell"><span class="status-pill ${status.className}">${status.label}</span>${task.priority ? `<span class="priority-pill ${priority.className}" title="Prioritas: ${priority.label}">${priority.label}</span>` : ""}</td>
       <td><span class="due-date ${overdue ? "overdue" : ""}">${task.dueDate ? escapeHtml(displayDate(task.dueDate)) : "—"}${overdue ? " !" : ""}</span></td>
       <td class="progress-cell"><div class="progress-value-line"><span class="progress-track"><span class="progress-fill ${task.status === "completed" ? "done" : progress === 0 ? "zero" : ""}" style="width:${progress}%"></span></span><span class="progress-number">${progress}%</span></div></td>
@@ -377,7 +382,7 @@ function renderTaskTable() {
     const rows = grouped.get(project).sort((a, b) => Number(a.status === "completed") - Number(b.status === "completed") || a.title.localeCompare(b.title));
     return `<section class="task-project-group"><header class="task-project-header"><strong>${escapeHtml(project)}</strong>${renderProjectLinks(rows)}</header><div class="task-project-cards">${rows.map((task) => {
       const status = statusOf(task); const progress = taskProgress(task); const priority = priorityOf(task);
-      return `<article class="task-mobile-card ${task.status === "completed" ? "completed" : ""}" data-id="${escapeHtml(task.id)}"><input class="task-check" type="checkbox" aria-label="Tandai ${escapeHtml(task.title)} selesai" ${task.status === "completed" ? "checked" : ""}><div class="task-mobile-main"><strong class="task-title">${escapeHtml(task.title)}</strong><span class="task-mobile-owner"><i class="owner-avatar" title="${escapeHtml(task.owner || "Owner belum diatur")}">${escapeHtml(initials(task.owner))}</i>${escapeHtml(task.owner || "Belum ada owner")}</span><div class="task-mobile-pills"><span class="status-pill ${status.className}">${status.label}</span>${task.priority ? `<span class="priority-pill ${priority.className}">${priority.label}</span>` : ""}</div><div class="task-mobile-progress"><span class="progress-track"><span class="progress-fill ${task.status === "completed" ? "done" : ""}" style="width:${progress}%"></span></span><b>${progress}%</b></div></div><button class="row-more" aria-label="Edit ${escapeHtml(task.title)}" title="Edit task">···</button></article>`;
+      return `<article class="task-mobile-card ${task.status === "completed" ? "completed" : ""}" data-id="${escapeHtml(task.id)}"><input class="task-check" type="checkbox" aria-label="Tandai ${escapeHtml(task.title)} selesai" ${task.status === "completed" ? "checked" : ""}><div class="task-mobile-main"><strong class="task-title">${escapeHtml(task.title)}</strong><span class="task-mobile-owner"><i class="owner-avatar" title="PIC: ${escapeHtml(task.owner || "Belum diatur")}">${escapeHtml(initials(task.owner))}</i>${escapeHtml(task.owner || "Belum ada PIC")}</span><div class="task-mobile-pills"><span class="status-pill ${status.className}">${status.label}</span>${task.priority ? `<span class="priority-pill ${priority.className}">${priority.label}</span>` : ""}</div><div class="task-mobile-progress"><span class="progress-track"><span class="progress-fill ${task.status === "completed" ? "done" : ""}" style="width:${progress}%"></span></span><b>${progress}%</b></div></div><button class="row-more" aria-label="Edit ${escapeHtml(task.title)}" title="Edit task">···</button></article>`;
     }).join("")}</div></section>`;
   }).join("");
   $("#empty-state").classList.toggle("hidden", view.length > 0);
@@ -430,7 +435,7 @@ function renderBoard() {
 function renderBoardCard(task) {
   const priorityClass = task.priority ? `prio-${task.priority}` : "";
   const progress = taskProgress(task);
-  return `<article class="board-card ${priorityClass} ${task.status === "completed" ? "completed" : ""}" data-id="${escapeHtml(task.id)}"><strong class="board-card-title" title="${escapeHtml(task.title)}">${escapeHtml(task.title)}</strong><span class="board-card-project">${escapeHtml(task.project || "Tanpa project")}</span><div class="board-card-meta"><span class="board-card-date">${task.dueDate ? `◷ ${escapeHtml(displayDate(task.dueDate, { day: "numeric", month: "short" }))}` : "Tanpa tenggat"}</span><i class="board-card-owner" title="${escapeHtml(task.owner || "Owner belum diatur")}">${escapeHtml(initials(task.owner))}</i></div><div class="board-card-progress"><span class="progress-track"><span class="progress-fill ${task.status === "completed" ? "done" : ""}" style="width:${progress}%"></span></span><span>${progress}%</span></div></article>`;
+  return `<article class="board-card ${priorityClass} ${task.status === "completed" ? "completed" : ""}" data-id="${escapeHtml(task.id)}"><strong class="board-card-title" title="${escapeHtml(task.title)}">${escapeHtml(task.title)}</strong><span class="board-card-project">${escapeHtml(task.project || "Tanpa project")}</span><div class="board-card-meta"><span class="board-card-date">${task.dueDate ? `◷ ${escapeHtml(displayDate(task.dueDate, { day: "numeric", month: "short" }))}` : "Tanpa tenggat"}</span><i class="board-card-owner" title="PIC: ${escapeHtml(task.owner || "Belum diatur")}">${escapeHtml(initials(task.owner))}</i></div><div class="board-card-progress"><span class="progress-track"><span class="progress-fill ${task.status === "completed" ? "done" : ""}" style="width:${progress}%"></span></span><span>${progress}%</span></div></article>`;
 }
 function showToast(message) {
   const toast = $("#toast");
@@ -461,6 +466,8 @@ function openTaskDialog(id = "") {
   if (!requireLogin()) return;
   const task = tasks.find((item) => item.id === id);
   $("#task-form").reset();
+  requiredForNewTask.forEach((fieldId) => { $(`#${fieldId}`).required = !task; });
+  $$(".create-required").forEach((marker) => marker.classList.toggle("hidden", Boolean(task)));
   $("#task-id").value = task?.id || "";
   $("#dialog-title").textContent = task ? "Edit task" : "Tambah task baru";
   $("#task-title").value = task?.title || "";
@@ -517,15 +524,26 @@ function saveTaskFromForm(event) {
   saveTasks();
   showToast(id ? "Task berhasil diperbarui." : "Task baru berhasil ditambahkan.");
 }
-function deleteCurrentTask() {
+async function deleteCurrentTask() {
   if (!requireLogin()) return;
   const id = $("#task-id").value;
   const task = tasks.find((item) => item.id === id);
-  if (!task || !window.confirm(`Hapus task “${task.title}”?`)) return;
+  if (!task || !await askConfirm({ title: "Hapus task?", message: `Task “${task.title}” akan dihapus dari workspace.`, confirmLabel: "Hapus task" })) return;
   tasks = tasks.filter((item) => item.id !== id);
   $("#task-dialog").close();
   saveTasks();
   showToast("Task berhasil dihapus.");
+}
+function askConfirm({ title, message, confirmLabel = "Lanjutkan" }) {
+  const dialog = $("#confirm-dialog");
+  $("#confirm-title").textContent = title;
+  $("#confirm-message").textContent = message;
+  $("#confirm-accept").textContent = confirmLabel;
+  dialog.returnValue = "cancel";
+  dialog.showModal();
+  return new Promise((resolve) => {
+    dialog.addEventListener("close", () => resolve(dialog.returnValue === "accept"), { once: true });
+  });
 }
 function mapStatus(value) {
   const text = String(value || "").toLowerCase();
@@ -551,7 +569,7 @@ function importWorkbook(file) {
     return;
   }
   const reader = new FileReader();
-  reader.onload = (event) => {
+  reader.onload = async (event) => {
     try {
       const workbook = XLSX.read(event.target.result, { type: "array", cellDates: true });
       const candidates = workbook.SheetNames.map((name) => {
@@ -616,7 +634,7 @@ function importWorkbook(file) {
         });
       }
       if (!imported.length) throw new Error("File terbaca, tetapi tidak ada task pada tabel.");
-      if (tasks.length && !window.confirm(`Impor ${imported.length} task dan ganti daftar yang tersimpan di browser ini?`)) return;
+      if (tasks.length && !await askConfirm({ title: "Ganti daftar task?", message: `Impor ${imported.length} task dan ganti daftar task yang tersimpan saat ini?`, confirmLabel: "Impor task" })) return;
       tasks = imported;
       selectedProject = "all";
       saveTasks();
@@ -672,6 +690,8 @@ function wireEvents() {
   $("#board-add-button").addEventListener("click", () => openTaskDialog());
   $("#task-form").addEventListener("submit", saveTaskFromForm);
   $("#delete-task").addEventListener("click", deleteCurrentTask);
+  $("#confirm-cancel").addEventListener("click", () => $("#confirm-dialog").close("cancel"));
+  $("#confirm-accept").addEventListener("click", () => $("#confirm-dialog").close("accept"));
   $("#cancel-task").addEventListener("click", () => $("#task-dialog").close());
   $("#dialog-close").addEventListener("click", () => $("#task-dialog").close());
   $("#task-search").addEventListener("input", () => { renderTaskTable(); renderBoard(); renderMetrics(); });
@@ -685,7 +705,7 @@ function wireEvents() {
   $("#import-button").addEventListener("click", () => $("#excel-file").click());
   $("#excel-file").addEventListener("change", (event) => { if (event.target.files[0]) importWorkbook(event.target.files[0]); });
   $("#export-button").addEventListener("click", exportWorkbook);
-  $("#help-button").addEventListener("click", () => showToast("Gunakan task baru untuk mengatur prioritas, owner, progres, dan due date. Selesai bisa dibuka kembali lewat checkbox."));
+  $("#help-button").addEventListener("click", () => showToast("Gunakan task baru untuk mengatur prioritas, PIC, progres, dan due date. Selesai bisa dibuka kembali lewat checkbox."));
   if ("IntersectionObserver" in window) {
     const sections = ["overview", "task-tracker", "priority-board"].map((id) => document.getElementById(id));
     const observer = new IntersectionObserver((entries) => { const visible = entries.filter((entry) => entry.isIntersecting).sort((a, b) => b.intersectionRatio - a.intersectionRatio)[0]; if (!visible) return; $$(".primary-nav .nav-item").forEach((link) => link.classList.toggle("active", link.getAttribute("href") === `#${visible.target.id}`)); }, { rootMargin: "-18% 0px -62% 0px", threshold: [0, .2, .5] });

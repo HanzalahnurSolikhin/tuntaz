@@ -29,12 +29,7 @@
       <div class="side-project-heading"><div class="side-label">PROYEK</div><button class="sidebar-manage" id="manage-projects" title="Ubah nama project">Kelola</button></div>
       <div class="project-list" id="project-list"></div>
       <div class="sidebar-spacer"></div>
-      <div class="side-help">
-        <span class="help-icon">✦</span>
-        <strong>Data tetap milikmu</strong>
-        <p>Masuk dengan email anggota agar task tersimpan bersama dan terbarui realtime.</p>
-      </div>
-      <div class="side-footer"><span class="avatar avatar-navy">HZ</span><span><strong>Workspace Hanz</strong><small>Project manager</small></span><span class="footer-dots">···</span></div>
+      <div class="side-footer"><span class="avatar avatar-navy" id="sidebar-profile-avatar">HZ</span><span class="profile-copy"><strong id="sidebar-profile-name">Hanz</strong><small id="sidebar-profile-role">Anggota Tuntaz</small></span></div>
     </aside>
 
     <main class="main-content" id="top">
@@ -43,9 +38,8 @@
         <div class="top-actions">
           <button class="icon-button" id="help-button" aria-label="Bantuan" title="Bantuan">?</button>
           <span class="top-date" id="today-label"></span>
-          <span class="auth-user hidden" id="auth-user"></span>
           <button class="button button-quiet button-small auth-open" id="auth-open">Masuk</button>
-          <span class="avatar avatar-blue">HZ</span>
+          <div class="profile-chip"><span class="avatar avatar-blue" id="profile-avatar">HZ</span><span class="profile-name" id="profile-name">Hanz</span></div>
         </div>
       </header>
 
@@ -85,10 +79,10 @@
       <section class="panel task-panel" id="task-tracker">
         <div class="panel-heading task-panel-heading"><div><p class="eyebrow">RAPIKAN PEKERJAAN</p><h2>Task tracker</h2><p class="panel-subtitle">Task selesai otomatis diredupkan dan dicoret.</p></div><button class="button button-primary button-small" id="add-task-button-2"><span class="button-icon">＋</span> Task baru</button></div>
         <div class="table-toolbar">
-          <label class="search-box"><span>⌕</span><input id="task-search" type="search" placeholder="Cari task, project, atau owner…" aria-label="Cari task"></label>
+          <label class="search-box"><span>⌕</span><input id="task-search" type="search" placeholder="Cari task, project, atau PIC…" aria-label="Cari task"></label>
           <div class="filter-controls"><label class="select-wrap"><span>Status</span><select id="status-filter" aria-label="Filter status"><option value="all">Semua status</option><option value="notStarted">Belum dimulai</option><option value="inProgress">Sedang dikerjakan</option><option value="onHold">Ditunda</option><option value="completed">Selesai</option></select></label><label class="select-wrap"><span>Prioritas</span><select id="priority-filter" aria-label="Filter prioritas"><option value="all">Semua prioritas</option><option value="high">Tinggi</option><option value="medium">Sedang</option><option value="low">Rendah</option><option value="none">Belum diatur</option></select></label></div>
         </div>
-        <div class="table-scroll"><table class="task-table"><colgroup><col class="col-project"><col class="col-check"><col class="col-task"><col class="col-owner"><col class="col-state"><col class="col-due"><col class="col-progress"><col class="col-links"><col class="col-action"></colgroup><thead><tr><th>Project</th><th class="check-col"><span class="visually-hidden">Selesai</span></th><th>Task / fitur</th><th>Owner</th><th>Status &amp; prioritas</th><th>Due date</th><th class="progress-column">Progress</th><th>Tautan project</th><th class="action-col"></th></tr></thead><tbody id="task-table-body"></tbody></table><div class="task-card-groups" id="task-card-groups"></div><div class="empty-state hidden" id="empty-state"><span>⌕</span><strong>Task tidak ditemukan</strong><p>Coba ubah kata pencarian atau filter.</p><button class="button button-quiet button-small" id="reset-filters">Reset filter</button></div></div>
+        <div class="table-scroll"><table class="task-table"><colgroup><col class="col-project"><col class="col-check"><col class="col-task"><col class="col-owner"><col class="col-state"><col class="col-due"><col class="col-progress"><col class="col-links"><col class="col-action"></colgroup><thead><tr><th>Project</th><th class="check-col"><span class="visually-hidden">Selesai</span></th><th>Task / fitur</th><th>PIC</th><th>Status &amp; prioritas</th><th>Due date</th><th class="progress-column">Progress</th><th>Tautan project</th><th class="action-col"></th></tr></thead><tbody id="task-table-body"></tbody></table><div class="task-card-groups" id="task-card-groups"></div><div class="empty-state hidden" id="empty-state"><span>⌕</span><strong>Task tidak ditemukan</strong><p>Coba ubah kata pencarian atau filter.</p><button class="button button-quiet button-small" id="reset-filters">Reset filter</button></div></div>
         <div class="table-footer"><span id="table-count">Menampilkan 17 task</span><span class="table-footer-note"><span class="footer-swatch"></span><span id="sync-state">Masuk untuk menyinkronkan task</span></span></div>
       </section>
 
@@ -106,12 +100,12 @@
     <form id="task-form" method="dialog">
       <div class="dialog-heading"><div><p class="eyebrow">DETAIL TASK</p><h2 id="dialog-title">Tambah task baru</h2></div><button type="button" class="dialog-close" id="dialog-close" aria-label="Tutup">×</button></div>
       <input type="hidden" id="task-id">
-      <label class="field-label">Nama task <span>*</span><input id="task-title" name="title" required maxlength="120" placeholder="Contoh: Rapikan halaman dashboard"></label>
-      <label class="field-label">Deskripsi<input id="task-description" name="description" maxlength="500" placeholder="Apa yang perlu dikerjakan?"></label>
-      <div class="form-row"><label class="field-label">Project<input id="task-project" name="project" list="project-options" placeholder="Nama project"></label><datalist id="project-options"></datalist><label class="field-label">Owner<input id="task-owner" name="owner" placeholder="Nama penanggung jawab"></label></div>
-      <div class="form-row"><label class="field-label">Prioritas<select id="task-priority" name="priority"><option value="">Belum diatur</option><option value="high">Tinggi</option><option value="medium">Sedang</option><option value="low">Rendah</option></select></label><label class="field-label">Status<select id="task-status" name="status"><option value="notStarted">Belum dimulai</option><option value="inProgress">Sedang dikerjakan</option><option value="onHold">Ditunda</option><option value="completed">Selesai</option></select></label></div>
-      <div class="form-row"><label class="field-label">Progress <span class="field-hint">0–100%</span><div class="progress-input-wrap"><input id="task-progress" name="progress" type="number" min="0" max="100" step="1" placeholder="—"><span>%</span></div></label><label class="field-label">Due date<input id="task-due-date" name="dueDate" type="date"></label></div>
-      <div class="form-row"><label class="field-label">GitHub utama project<input id="task-github-url" name="githubUrl" type="url" placeholder="https://github.com/owner/repo"></label><label class="field-label">Link PRD<input id="task-prd-url" name="prdUrl" type="url" placeholder="https://..."></label></div>
+      <label class="field-label">Nama task <span class="required-mark">*</span><input id="task-title" name="title" required maxlength="120" placeholder="Contoh: Rapikan halaman dashboard"></label>
+      <label class="field-label">Deskripsi <span class="required-mark create-required">*</span><input id="task-description" name="description" maxlength="500" placeholder="Apa yang perlu dikerjakan?"></label>
+      <div class="form-row"><label class="field-label">Project <span class="required-mark create-required">*</span><input id="task-project" name="project" list="project-options" placeholder="Nama project"></label><datalist id="project-options"></datalist><label class="field-label">PIC <span class="required-mark create-required">*</span><input id="task-owner" name="owner" placeholder="Nama penanggung jawab"></label></div>
+      <div class="form-row"><label class="field-label">Prioritas <span class="required-mark create-required">*</span><select id="task-priority" name="priority"><option value="">Pilih prioritas</option><option value="high">Tinggi</option><option value="medium">Sedang</option><option value="low">Rendah</option></select></label><label class="field-label">Status <span class="required-mark create-required">*</span><select id="task-status" name="status"><option value="notStarted">Belum dimulai</option><option value="inProgress">Sedang dikerjakan</option><option value="onHold">Ditunda</option><option value="completed">Selesai</option></select></label></div>
+      <div class="form-row"><label class="field-label">Progress <span class="required-mark create-required">*</span><span class="field-hint">0–100%</span><div class="progress-input-wrap"><input id="task-progress" name="progress" type="number" min="0" max="100" step="1" placeholder="—"><span>%</span></div></label><label class="field-label">Due date <span class="required-mark create-required">*</span><input id="task-due-date" name="dueDate" type="date"></label></div>
+      <div class="form-row"><label class="field-label">GitHub utama project <span class="required-mark create-required">*</span><input id="task-github-url" name="githubUrl" type="url" placeholder="https://github.com/owner/repo"></label><label class="field-label">Link PRD <span class="required-mark create-required">*</span><input id="task-prd-url" name="prdUrl" type="url" placeholder="https://..."></label></div>
       <div class="form-row"><label class="field-label">Link Web (URL)<input id="task-web-url" name="webUrl" type="url" placeholder="https://project.netlify.app"></label><label class="field-label">Dokumen pendukung<input id="task-docs-url" name="docsUrl" type="url" placeholder="https://..."></label></div>
       <label class="project-links-sync"><input id="apply-project-links" type="checkbox"> Terapkan tautan ini ke semua task di project</label>
       <div class="dialog-actions"><button type="button" class="button button-quiet" id="cancel-task">Batal</button><button type="button" class="button button-danger hidden" id="delete-task">Hapus task</button><button type="submit" class="button button-primary">Simpan task</button></div>
@@ -123,8 +117,12 @@
       <div class="dialog-heading"><div><p class="eyebrow">AKSES WORKSPACE</p><h2 id="auth-title">Masuk ke Tuntaz</h2></div><button type="button" class="dialog-close" id="auth-close" aria-label="Tutup">×</button></div>
       <p class="auth-copy">Gunakan akun Google yang sudah dimasukkan ke daftar anggota Tuntaz.</p>
       <div class="auth-message" id="auth-message" role="status" aria-live="polite"></div>
-      <div class="dialog-actions"><button type="button" class="button button-quiet" id="auth-cancel">Batal</button><button type="button" class="button button-primary google-login" id="google-login"><span class="google-mark">G</span> Masuk dengan Google</button></div>
+      <div class="dialog-actions auth-actions"><button type="button" class="button button-quiet" id="auth-cancel">Batal</button><button type="button" class="button google-login" id="google-login"><span class="google-mark" aria-hidden="true">G</span> Masuk dengan Google</button></div>
     </form>
+  </dialog>
+  <dialog class="confirm-dialog" id="confirm-dialog" aria-labelledby="confirm-title">
+    <div class="confirm-content"><span class="confirm-icon" id="confirm-icon">!</span><div><h2 id="confirm-title">Konfirmasi</h2><p id="confirm-message"></p></div></div>
+    <div class="dialog-actions"><button type="button" class="button button-quiet" id="confirm-cancel">Batal</button><button type="button" class="button button-danger" id="confirm-accept">Lanjutkan</button></div>
   </dialog>
   <dialog class="task-dialog project-dialog" id="project-dialog" aria-labelledby="project-dialog-title">
     <form id="project-form">
