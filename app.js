@@ -98,15 +98,20 @@ function renderAuthState(message = "") {
   button.textContent = cloudUser ? "Keluar" : "Masuk";
   button.title = cloudUser ? "Keluar dari workspace" : "Masuk dengan Google anggota";
   const metadata = cloudUser?.user_metadata || {};
-  const displayName = metadata.full_name || metadata.name || cloudUser?.email?.split("@")[0] || "Hanz";
-  const profileInitials = initials(displayName) || "HZ";
-  const matchedPic = Object.entries(PIC_PROFILES).find(([, profile]) => displayName.toLowerCase().includes(profile.name.toLowerCase()));
+  const email = String(cloudUser?.email || "").toLowerCase();
+  const googleName = metadata.full_name || metadata.name || metadata.user_name || "";
+  const knownProfile = email.includes("gabrieltan306") ? ["gabriel", PIC_PROFILES.gabriel]
+    : email.includes("fajarrezkii07") ? ["fajar", PIC_PROFILES.fajar]
+      : email.includes("hanzalahhanz373") ? ["hanz", PIC_PROFILES.hanz] : null;
+  const displayName = cloudUser ? (googleName || knownProfile?.[1].name || email.split("@")[0] || "Anggota Tuntaz") : "Tamu";
+  const profileInitials = initials(displayName) || "T";
+  const matchedPic = knownProfile || (cloudUser ? Object.entries(PIC_PROFILES).find(([, profile]) => displayName.toLowerCase().includes(profile.name.toLowerCase())) : null);
   const profile = matchedPic?.[1];
   $("#profile-name").textContent = displayName;
   $("#sidebar-profile-name").textContent = displayName;
   for (const avatar of [$("#profile-avatar"), $("#sidebar-profile-avatar")]) {
-    avatar.innerHTML = profile?.photo ? `<img src="${escapeHtml(profile.photo)}" alt="" class="avatar-photo">` : profileInitials;
-    avatar.dataset.pic = matchedPic?.[0] || "hanz";
+    avatar.innerHTML = cloudUser && profile?.photo ? `<img src="${escapeHtml(profile.photo)}" alt="" class="avatar-photo">` : profileInitials;
+    avatar.dataset.pic = cloudUser ? (matchedPic?.[0] || "hanz") : "guest";
     avatar.classList.add("profile-photo-trigger");
   }
   $("#auth-message").textContent = message;
@@ -139,6 +144,7 @@ function renderPic(value = "", compact = false) {
   return `<button type="button" class="pic-chip ${compact ? "pic-compact" : ""}" data-pic="${escapeHtml(key)}" aria-label="Lihat profil ${escapeHtml(profile.name)}">${avatar}<span class="pic-name">${escapeHtml(profile.name)}</span></button>`;
 }
 function openPicProfile(key) {
+  if (key === "guest") return;
   const profile = PIC_PROFILES[key] || PIC_PROFILES.hanz;
   $("#pic-profile-name").textContent = profile.name;
   $("#pic-profile-image").src = profile.photo;
